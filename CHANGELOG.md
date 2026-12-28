@@ -14,6 +14,7 @@ Versions 0.3.0, 0.4.0, 0.4.1 and 0.5.0 were tagged but not published to npm; the
 ### Changed
 
 - **Breaking:** flows older than version 7, written before 0.3.0, are rejected with a message that names their version and says to generate the report again from the HAR.
+- Update es-toolkit, which the terminal report bundles through Ink, to 1.54.0, out of the range of the advisory GHSA-mc5p-3gj7-h877.
 
 ### Fixed
 

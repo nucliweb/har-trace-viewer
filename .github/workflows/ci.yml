@@ -41,6 +41,23 @@ jobs:
       # Gzip size of the site and report builds against packages/web/scripts/size-budgets.json
       - run: npm run size
 
+  # Known vulnerabilities of the dependencies. The development ones count: esbuild bundles some of
+  # them (Ink and what it needs) into the published CLI. A job of its own, since a new advisory can
+  # fail it with no change in the code.
+  audit:
+    name: audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      # Reads the lockfile alone: nothing is installed
+      - run: npm audit --audit-level=high
+
   tests:
     name: tests (node ${{ matrix.node }})
     runs-on: ubuntu-24.04
