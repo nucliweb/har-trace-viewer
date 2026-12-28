@@ -5,6 +5,8 @@ import { gzipSync } from "node:zlib";
 import { describeRedaction, pluralCount, redactFlows, redactHar } from "@htv/core";
 import type { RedactOptions } from "@htv/core";
 import type { Report } from "./cli";
+import { say, warn } from "./io";
+import type { Context } from "./io";
 import { readHarJson } from "./recording";
 import { withOptionHints } from "./unknown-option";
 
@@ -59,21 +61,21 @@ export function parseRedactArgs(argv: string[]): RedactArgs {
  * Writes a redacted copy of the HAR: to --output (gzipped for a .gz path) with the counts on
  * stdout, or to stdout with the counts on stderr.
  */
-export async function runRedactCommand(args: RedactArgs): Promise<void> {
-  const raw = await readHarJson(args.input);
+export async function runRedactCommand(args: RedactArgs, ctx: Context): Promise<void> {
+  const raw = await readHarJson(ctx, args.input);
   const { har, report } = redactHar(raw, { hosts: args.hosts });
   const json = `${JSON.stringify(har, null, 2)}\n`;
   const counts = `Redacted: ${describeRedaction(report)}`;
   if (!args.output) {
-    process.stdout.write(json);
-    console.error(counts);
+    ctx.stdout.write(json);
+    warn(ctx, counts);
     return;
   }
   const path = resolve(args.output);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, path.toLowerCase().endsWith(".gz") ? gzipSync(json) : json);
-  console.log(`Redacted HAR written: ${path}`);
-  console.log(counts);
+  say(ctx, `Redacted HAR written: ${path}`);
+  say(ctx, counts);
 }
 
 /**

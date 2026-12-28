@@ -3,6 +3,8 @@
 // cannot drift: a flag the help documents and the list lacks fails the build.
 
 import { CLIENT_REGIONS, RUN_METRIC_CHOICES } from "@htv/core";
+import { say } from "./io";
+import type { Io } from "./io";
 
 export const SHELLS = ["bash", "zsh", "fish"] as const;
 export type Shell = (typeof SHELLS)[number];
@@ -244,9 +246,10 @@ export function generateCompletion(shell: Shell): string {
 /** `htv completion <shell>`: prints the script to stdout. */
 const COMPLETION_USAGE = `Usage: htv completion <shell>, with the shell one of ${SHELLS.join(", ")}`;
 
-export function runCompletionCommand(argv: string[]): void {
+export function runCompletionCommand(argv: string[], io: Pick<Io, "stdout">): void {
   if (argv.length === 1 && (argv[0] === "--help" || argv[0] === "-h")) {
-    console.log(
+    say(
+      io,
       `${COMPLETION_USAGE}\n\nPrints a completion script for the shell: the flags, their values and the files.`
     );
     return;
@@ -255,5 +258,5 @@ export function runCompletionCommand(argv: string[]): void {
   if (!shell || argv.length !== 1) {
     throw new Error(COMPLETION_USAGE);
   }
-  process.stdout.write(generateCompletion(shell));
+  io.stdout.write(generateCompletion(shell));
 }

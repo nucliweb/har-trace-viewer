@@ -5,7 +5,7 @@ import { gunzipSync } from "node:zlib";
 import { parseRecording, readRecordingJson, RecordingFormatError } from "@htv/core";
 import type { RecordingKind, RecordingResult } from "@htv/core";
 import { readTextFile } from "@htv/core/node";
-import { debug } from "./debug";
+import type { Context } from "./io";
 
 const RECORDING_NOUN: Record<RecordingKind, string> = { har: "a HAR", trace: "a Chrome trace" };
 const RECORDING_SHAPE: Record<RecordingKind, string> = {
@@ -20,14 +20,14 @@ export const STDIN = "-";
 export const STDIN_NAME = "stdin";
 
 /** Reads the standard input as text, gunzipping it when it holds a gzip stream. */
-async function readStdin(): Promise<string> {
-  if (process.stdin.isTTY) {
+async function readStdin({ stdin }: Context): Promise<string> {
+  if (stdin.isTTY) {
     throw new Error(
       "this is a terminal, not a HAR; pipe one in, e.g. cat page.har | htv - --format csv"
     );
   }
   const chunks: Buffer[] = [];
-  for await (const chunk of process.stdin) chunks.push(Buffer.from(chunk));
+  for await (const chunk of stdin) chunks.push(Buffer.from(chunk));
   const data = Buffer.concat(chunks);
   if (data.length === 0)
     throw new Error("no input; pipe a HAR in, e.g. cat page.har | htv - --format csv");
@@ -36,8 +36,8 @@ async function readStdin(): Promise<string> {
 }
 
 /** The text of a file, or of the standard input for `-`. */
-function readInput(file: string): Promise<string> {
-  return file === STDIN ? readStdin() : readTextFile(resolve(file));
+function readInput(ctx: Context, file: string): Promise<string> {
+  return file === STDIN ? readStdin(ctx) : readTextFile(resolve(file));
 }
 
 function readError(file: string, kind: RecordingKind, error: unknown): Error {
@@ -64,25 +64,25 @@ function readError(file: string, kind: RecordingKind, error: unknown): Error {
 type Classified =
   { kind: RecordingKind; result: RecordingResult<RecordingKind> } | { kind: null; error: Error };
 
-// Files parsed to learn what they are: the report takes them from here instead of reading again.
-const classified = new Map<string, RecordingResult<RecordingKind>>();
+// Files parsed to learn what they are are kept in ctx.classified: the report takes them from there
+// instead of reading again.
 const classifiedKey = (kind: RecordingKind, file: string) => `${kind}\0${file}`;
 
 /**
  * What a file holds, by its content: parsed as a HAR, or as a trace when it is one. A missing or
  * unreadable file throws; a file that is neither comes back with the error that words it.
  */
-async function classify(file: string): Promise<Classified> {
+async function classify(ctx: Context, file: string): Promise<Classified> {
   let text: string;
   try {
-    text = await readInput(file);
+    text = await readInput(ctx, file);
   } catch (error) {
     throw readError(file, "har", error);
   }
   for (const kind of ["har", "trace"] as const) {
     try {
       const result = parseRecording(kind, text);
-      classified.set(classifiedKey(kind, file), result);
+      ctx.classified.set(classifiedKey(kind, file), result);
       return { kind, result };
     } catch (error) {
       if (error instanceof RecordingFormatError && error.reason === "wrong-kind") continue;
@@ -94,21 +94,22 @@ async function classify(file: string): Promise<Classified> {
 
 /** Reads and parses a HAR or a trace. */
 export async function readRecording<K extends RecordingKind>(
+  ctx: Context,
   kind: K,
   file: string
 ): Promise<RecordingResult<K>> {
   const name = file === STDIN ? STDIN_NAME : file;
   const key = classifiedKey(kind, file);
-  const known = classified.get(key);
+  const known = ctx.classified.get(key) as RecordingResult<K> | undefined;
   if (known) {
-    classified.delete(key);
-    return known as RecordingResult<K>;
+    ctx.classified.delete(key);
+    return known;
   }
   try {
-    debug.input(kind, file);
-    return await debug.time(
+    ctx.debug.input(kind, file);
+    return await ctx.debug.time(
       `read and parse ${kind === "har" ? "HAR" : "trace"} ${name}`,
-      async () => parseRecording(kind, await readInput(file)),
+      async () => parseRecording(kind, await readInput(ctx, file)),
       true
     );
   } catch (error) {
@@ -117,10 +118,10 @@ export async function readRecording<K extends RecordingKind>(
 }
 
 /** Reads a HAR as the JSON it holds, for the commands that rewrite the file itself. */
-export async function readHarJson(file: string): Promise<unknown> {
+export async function readHarJson(ctx: Context, file: string): Promise<unknown> {
   const name = file === STDIN ? STDIN_NAME : file;
   try {
-    return readRecordingJson("har", await readInput(file));
+    return readRecordingJson("har", await readInput(ctx, file));
   } catch (error) {
     throw readError(name, "har", error);
   }
@@ -133,6 +134,7 @@ export async function readHarJson(file: string): Promise<unknown> {
  * that does not exist is reported as missing.
  */
 export async function adoptMisnamedHars(
+  ctx: Context,
   pages: { name?: string; har: string; trace?: string; jsonFiles?: string[] }[]
 ): Promise<void> {
   for (const page of pages) {
@@ -142,7 +144,7 @@ export async function adoptMisnamedHars(
     if (!files) {
       // A trace keeps its place and the usual checks ask for its HAR; a file that is neither
       // says why here, rather than being called a trace.
-      const one = await classify(page.trace);
+      const one = await classify(ctx, page.trace);
       if (one.kind === null) throw one.error;
       if (one.kind === "har") {
         page.har = page.trace;
@@ -158,7 +160,7 @@ export async function adoptMisnamedHars(
     // The arguments give a page its .json files from two on, and more than two failed above.
     const [first, second] = files;
     if (first === undefined || second === undefined) continue;
-    const [a, b] = await Promise.all([classify(first), classify(second)]);
+    const [a, b] = await Promise.all([classify(ctx, first), classify(ctx, second)]);
     if (a.kind === null) throw a.error;
     if (b.kind === null) throw b.error;
     if (a.kind === b.kind) {

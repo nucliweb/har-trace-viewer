@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
-import { join, dirname, basename } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, basename } from "node:path";
 import {
   expandPageFlows,
   listHarPages,
@@ -16,19 +15,19 @@ import {
 } from "@htv/core";
 import type { ClientRegion, Flow, PageFlow, RunMetric, RunSpread } from "@htv/core";
 import { readRecording, STDIN, STDIN_NAME } from "./recording";
+import { warn } from "./io";
+import type { Context } from "./io";
 import type { Args, CompareArg, PageArg, RunsChoice } from "./args";
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
 
 /**
  * Describes the pages of each --har: id, entries and title; with --format json, as
  * `{ files: [{ file, pages: [{ id, title, url, entries }] }] }`.
  */
-export async function listPagesReport(args: Args): Promise<string> {
+export async function listPagesReport(ctx: Context, args: Args): Promise<string> {
   const lines: string[] = [];
   const files: { file: string; pages: ReturnType<typeof listHarPages> }[] = [];
   for (const p of args.compareWith?.har ? [...args.pages, args.compareWith] : args.pages) {
-    const pages = listHarPages(await readRecording("har", p.har));
+    const pages = listHarPages(await readRecording(ctx, "har", p.har));
     files.push({ file: p.har, pages });
     lines.push(`${p.har} (${pages.length} page${pages.length === 1 ? "" : "s"})`);
     for (const page of pages) {
@@ -44,17 +43,18 @@ export async function listPagesReport(args: Args): Promise<string> {
  * HAR after their titles.
  */
 async function readPageFlows(
+  ctx: Context,
   p: PageArg | CompareArg,
   spreads?: Map<PageFlow, RunSpread>
 ): Promise<PageFlow[]> {
-  const har = await readRecording("har", p.har);
+  const har = await readRecording(ctx, "har", p.har);
   const select = p.select !== undefined ? parsePageSelection(har, p.select) : undefined;
   const fileName = (p.har === STDIN ? STDIN_NAME : basename(p.har)).replace(/\.har(\.gz)?$/i, "");
   const pages = expandPageFlows({
     name: "name" in p ? p.name : har.length === 1 ? fileName : undefined,
     har,
     select,
-    trace: p.trace ? await readRecording("trace", p.trace) : undefined,
+    trace: p.trace ? await readRecording(ctx, "trace", p.trace) : undefined,
   });
   // --runs belongs to a --har: the --compare-with HAR keeps the pages --compare-select picks.
   const runs: RunsChoice =
@@ -62,11 +62,12 @@ async function readPageFlows(
     ("name" in p && select === undefined ? { mode: "median" } : { mode: "all" });
   const { pages: expanded, notes } = keepRuns(pages, runs, p.har, spreads);
   if (har.length > 1) {
-    console.error(
+    warn(
+      ctx,
       `Note: ${p.har} contains ${har.length} pages; expanded into ${expanded.length} flow page${expanded.length === 1 ? "" : "s"}.`
     );
   }
-  for (const note of notes) console.error(`Note: ${note}`);
+  for (const note of notes) warn(ctx, `Note: ${note}`);
   return expanded;
 }
 
@@ -160,6 +161,7 @@ function keepRuns(
 
 /** The two single-page sides of a comparison, or null without --compare/--compare-with. */
 async function comparisonSides(
+  ctx: Context,
   pageFlows: PageFlow[],
   args: Args
 ): Promise<[PageFlow, PageFlow] | null> {
@@ -173,7 +175,7 @@ async function comparisonSides(
     return [a, b];
   }
   if (!args.compareWith) return null;
-  const other = await readPageFlows(args.compareWith);
+  const other = await readPageFlows(ctx, args.compareWith);
   const [a] = pageFlows;
   const [b] = other;
   if (pageFlows.length !== 1 || other.length !== 1 || !a || !b) {
@@ -189,13 +191,19 @@ async function comparisonSides(
  * Says on stderr why a flow drawn without an explicit region shows the Great Firewall, and which
  * flag draws the default topology instead. In a comparison it names the side.
  */
-function noteSuggestedRegion(flow: Flow, explicit: ClientRegion | undefined, side?: "A" | "B") {
+function noteSuggestedRegion(
+  ctx: Context,
+  flow: Flow,
+  explicit: ClientRegion | undefined,
+  side?: "A" | "B"
+) {
   const suggestion = flow.hints.suggestedClientRegion;
   if (!suggestion || explicit !== undefined) return;
   const flag = side === "B" ? "--compare-region" : "--region";
   const whose = side ? `${side}'s latencies` : "latencies";
   const drawn = side ? `${side} with the` : "the";
-  console.error(
+  warn(
+    ctx,
     `Note: ${whose} look compatible with China/GFW routing (${suggestion.reason}), so the report draws ${drawn} GFW topology. A slow or mobile network shows the same latencies: pass ${flag} default to draw ${drawn} default topology.`
   );
 }
@@ -207,30 +215,31 @@ export interface Report {
 }
 
 /** The example the web app's demo button loads: a page of a real site with its trace. */
-function demoFlow(): Flow {
-  return normalizeFlow(JSON.parse(readFileSync(join(__dirname, "demo-flow.json"), "utf-8")));
+function demoFlow({ assetsDir }: Context): Flow {
+  return normalizeFlow(JSON.parse(readFileSync(join(assetsDir, "demo-flow.json"), "utf-8")));
 }
 
-function narrowToFilter(flows: Flow[], filter: string) {
+function narrowToFilter(ctx: Context, flows: Flow[], filter: string) {
   const kept = flows.map((f) => keepMatchingRequests(f, filter));
   const total = kept.reduce((sum, k) => sum + k.total, 0);
   const matching = kept.reduce((sum, k) => sum + k.matching, 0);
-  console.error(
+  warn(
+    ctx,
     `Note: --filter kept ${matching} of ${total} request${total === 1 ? "" : "s"}: "${filter}".`
   );
 }
 
-export async function buildReport(args: Args): Promise<Report> {
+export async function buildReport(ctx: Context, args: Args): Promise<Report> {
   if (args.demo) {
-    const flow = demoFlow();
-    if (args.filter !== undefined) narrowToFilter([flow], args.filter);
+    const flow = demoFlow(ctx);
+    if (args.filter !== undefined) narrowToFilter(ctx, [flow], args.filter);
     return { flow };
   }
   const pageFlows: PageFlow[] = [];
   const spreads = new Map<PageFlow, RunSpread>();
-  for (const p of args.pages) pageFlows.push(...(await readPageFlows(p, spreads)));
+  for (const p of args.pages) pageFlows.push(...(await readPageFlows(ctx, p, spreads)));
 
-  const sides = await comparisonSides(pageFlows, args);
+  const sides = await comparisonSides(ctx, pageFlows, args);
   // Each side of a comparison has its own region: two loads from different places differ.
   const flow = generateFlow(sides ? [sides[0]] : pageFlows, { clientRegion: args.region });
   const compare = sides
@@ -244,9 +253,10 @@ export async function buildReport(args: Args): Promise<Report> {
     });
   }
 
-  noteSuggestedRegion(flow, args.region, compare ? "A" : undefined);
-  if (compare) noteSuggestedRegion(compare, args.compareRegion, "B");
-  if (args.filter !== undefined) narrowToFilter(compare ? [flow, compare] : [flow], args.filter);
+  noteSuggestedRegion(ctx, flow, args.region, compare ? "A" : undefined);
+  if (compare) noteSuggestedRegion(ctx, compare, args.compareRegion, "B");
+  if (args.filter !== undefined)
+    narrowToFilter(ctx, compare ? [flow, compare] : [flow], args.filter);
   return compare ? { flow, compare } : { flow };
 }
 

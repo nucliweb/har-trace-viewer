@@ -9,7 +9,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve, dirname, join, extname } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   compareFlowRequests,
   findingsDocument,
@@ -22,8 +21,6 @@ import { buildFlowInjection } from "./serialize";
 import type { TextFormat } from "./args";
 import type { OutputTarget } from "./output-target";
 import type { Report } from "./report-build";
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const ASSET_MIME: Record<string, string> = {
   ".woff2": "font/woff2",
@@ -130,6 +127,7 @@ export function reportText(format: TextFormat, { flow, compare }: Report): strin
 
 /** Writes the HTML report and returns the path of its page. */
 export function writeHtmlReport(
+  assetsDir: string,
   { flow, compare }: Report,
   target: Extract<OutputTarget, { kind: "html" }>
 ): string {
@@ -137,6 +135,7 @@ export function writeHtmlReport(
   const outputDir = target.singleFile ? mkdtempSync(join(tmpdir(), "htv-report-")) : path;
   try {
     return writeReport(
+      assetsDir,
       flow,
       compare,
       outputDir,
@@ -149,6 +148,7 @@ export function writeHtmlReport(
 }
 
 function writeReport(
+  assetsDir: string,
   flow: Flow,
   compare: Flow | undefined,
   outputDir: string,
@@ -157,7 +157,7 @@ function writeReport(
 ): string {
   mkdirSync(outputDir, { recursive: true });
 
-  const webDir = join(__dirname, "web");
+  const webDir = join(assetsDir, "web");
   cpSync(webDir, outputDir, { recursive: true });
 
   const indexPath = join(outputDir, "index.html");

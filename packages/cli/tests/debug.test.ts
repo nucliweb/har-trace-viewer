@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { spawnSync } from "node:child_process";
+import { runCli } from "./helpers/run-cli";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { createDebug } from "../src/debug";
-
-const DIST_ENTRY = resolve(__dirname, "..", "dist", "index.js");
 
 function recorder(enabled: boolean) {
   const out: string[] = [];
@@ -106,11 +104,11 @@ describe("the debug log", () => {
 });
 
 describe("htv --debug", () => {
-  const htv = (...args: string[]) => spawnSync("node", [DIST_ENTRY, ...args], { encoding: "utf8" });
+  const htv = (...args: string[]) => runCli(args);
 
-  it("leaves stdout as it is and writes the diagnostics to stderr", () => {
-    const plain = htv("--demo", "--format", "json");
-    const debugged = htv("--demo", "--format", "json", "--debug");
+  it("leaves stdout as it is and writes the diagnostics to stderr", async () => {
+    const plain = await htv("--demo", "--format", "json");
+    const debugged = await htv("--demo", "--format", "json", "--debug");
     expect(debugged.status).toBe(0);
     expect(debugged.stdout).toBe(plain.stdout);
     expect(plain.stderr).toBe("");
@@ -121,7 +119,7 @@ describe("htv --debug", () => {
     expect(debugged.stderr).toMatch(/debug: total: \d+ ms/);
   });
 
-  it("names the HAR it read and the phases of reading it", () => {
+  it("names the HAR it read and the phases of reading it", async () => {
     const har = resolve(
       __dirname,
       "..",
@@ -131,7 +129,7 @@ describe("htv --debug", () => {
       "fixtures",
       "webperf-snippets.har.fixture.json"
     );
-    const run = htv("--har", har, "--format", "csv", "--debug");
+    const run = await htv("--har", har, "--format", "csv", "--debug");
     expect(run.status).toBe(0);
     expect(run.stderr).toContain(`debug: input: HAR ${har}, plain JSON,`);
     expect(run.stderr).toMatch(/debug: read and parse HAR .*: \d+ ms/);
@@ -139,9 +137,9 @@ describe("htv --debug", () => {
     expect(run.stderr).toMatch(/debug: generate: \d+ ms/);
   });
 
-  it("adds the full stack to the one-line message of an error", () => {
-    const missing = htv("nowhere.har", "--format", "json");
-    const debugged = htv("nowhere.har", "--format", "json", "--debug");
+  it("adds the full stack to the one-line message of an error", async () => {
+    const missing = await htv("nowhere.har", "--format", "json");
+    const debugged = await htv("nowhere.har", "--format", "json", "--debug");
     expect(missing.status).toBe(1);
     expect(debugged.status).toBe(1);
     expect(missing.stderr).toBe("nowhere.har: no such file or directory\n");
@@ -151,8 +149,8 @@ describe("htv --debug", () => {
     expect(debugged.stderr).toContain("caused by:");
   });
 
-  it("adds the stack to a usage error too", () => {
-    const debugged = htv("--format", "nope", "--debug");
+  it("adds the stack to a usage error too", async () => {
+    const debugged = await htv("--format", "nope", "--debug");
     expect(debugged.status).toBe(1);
     expect(debugged.stderr).toContain('Invalid --format "nope"');
     expect(debugged.stderr).toMatch(/\n\s+at /);

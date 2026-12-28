@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,6 +6,7 @@ import { gunzipSync } from "node:zlib";
 import { generateFlow, parseHarJson } from "@htv/core";
 import { maskReportHosts, parseRedactArgs, runRedactCommand } from "../src/redact";
 import { secretHar, SECRETS } from "../../core/tests/helpers/secret-har";
+import { testContext } from "./helpers/run-cli";
 
 const dirs: string[] = [];
 function tempDir(): string {
@@ -15,7 +16,6 @@ function tempDir(): string {
 }
 
 afterEach(() => {
-  vi.restoreAllMocks();
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
@@ -27,20 +27,9 @@ function writeSecretHar(): string {
 
 /** Runs the command and returns what it printed on each stream. */
 async function run(argv: string[]) {
-  let stdout = "";
-  let stderr = "";
-  vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
-    stdout += String(chunk);
-    return true;
-  });
-  vi.spyOn(console, "log").mockImplementation((line) => {
-    stdout += `${line}\n`;
-  });
-  vi.spyOn(console, "error").mockImplementation((line) => {
-    stderr += `${line}\n`;
-  });
-  await runRedactCommand(parseRedactArgs(argv));
-  return { stdout, stderr };
+  const { context, stdout, stderr } = testContext();
+  await runRedactCommand(parseRedactArgs(argv), context);
+  return { stdout: stdout(), stderr: stderr() };
 }
 
 const leaks = (text: string) => Object.values(SECRETS).filter((secret) => text.includes(secret));

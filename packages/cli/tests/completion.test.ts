@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { HELP, parseArgs } from "../src/cli";
+import { runCli } from "./helpers/run-cli";
 import { FLAGS, REDACT_FLAGS, SHELLS, generateCompletion } from "../src/completion";
 
-const DIST_ENTRY = resolve(__dirname, "..", "dist", "index.js");
 const has = (shell: string) => spawnSync(shell, ["--version"], { stdio: "ignore" }).status === 0;
 
 const long = (flag: { name: string }) => `--${flag.name}`;
@@ -173,20 +173,20 @@ zpty -d z
 });
 
 describe("htv completion", () => {
-  const htv = (...args: string[]) => spawnSync("node", [DIST_ENTRY, ...args], { encoding: "utf8" });
+  const htv = (...args: string[]) => runCli(args);
 
-  it("prints the script of each shell to stdout and nothing else", () => {
+  it("prints the script of each shell to stdout and nothing else", async () => {
     for (const shell of SHELLS) {
-      const run = htv("completion", shell);
+      const run = await htv("completion", shell);
       expect(run.status).toBe(0);
       expect(run.stdout).toBe(generateCompletion(shell));
       expect(run.stderr).toBe("");
     }
   });
 
-  it("names the shells it knows when asked for another, or for none", () => {
+  it("names the shells it knows when asked for another, or for none", async () => {
     for (const args of [["completion", "powershell"], ["completion"]]) {
-      const run = htv(...args);
+      const run = await htv(...args);
       expect(run.status).toBe(1);
       expect(run.stdout).toBe("");
       expect(run.stderr).toContain("bash, zsh, fish");

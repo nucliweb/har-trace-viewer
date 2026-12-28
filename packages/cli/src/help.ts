@@ -1,4 +1,6 @@
 import { CLIENT_REGIONS } from "@htv/core";
+import { warn } from "./io";
+import type { Io } from "./io";
 
 export const USAGE = `Usage: htv <file.har[.gz]> [<trace.json[.gz]>] [-o <dir|file.html|file.json>] [--format tui|html|json|findings|markdown|csv|mermaid] [options]
        htv --page <name> --har <file.har[.gz]> [--trace <file.json[.gz]>] [--page <name> ...] [options]
@@ -173,6 +175,6 @@ Without --bundle a directory report loads ES modules from assets/, which browser
 block over file://; serve the folder over HTTP (npx serve report/) or write a
 .html file, which opens by double-click.`;
 
-export function printUsage() {
-  console.error(USAGE);
+export function printUsage(io: Pick<Io, "stderr">) {
+  warn(io, USAGE);
 }

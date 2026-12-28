@@ -1,16 +1,14 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { spawnSync } from "node:child_process";
+import { runCli as run } from "./helpers/run-cli";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { parseArgs } from "../src/cli";
 import { parseRedactArgs } from "../src/redact";
 import { splitCommand } from "../src/command";
 import { secretHar } from "../../core/tests/helpers/secret-har";
 
-const DIST_ENTRY = resolve(__dirname, "..", "dist", "index.js");
-const runCli = (args: string[], cwd?: string) =>
-  spawnSync("node", [DIST_ENTRY, ...args], { encoding: "utf-8", cwd });
+const runCli = (args: string[], cwd?: string) => run(args, { cwd });
 
 const dirs: string[] = [];
 function tempDir(): string {
@@ -49,34 +47,34 @@ describe("splitCommand", () => {
 });
 
 describe("a command after a global flag", () => {
-  it("runs htv --debug redact on a HAR", () => {
+  it("runs htv --debug redact on a HAR", async () => {
     const har = join(tempDir(), "x.har");
     writeFileSync(har, JSON.stringify(secretHar()));
-    const res = runCli(["--debug", "redact", har]);
+    const res = await runCli(["--debug", "redact", har]);
     expect(res.status).toBe(0);
     expect(res.stderr).not.toContain("Unexpected argument");
     expect(JSON.parse(res.stdout).log.entries.length).toBeGreaterThan(0);
   });
 
-  it("still reaches a file named like a command by its path", () => {
-    const res = runCli(["./redact"], tempDir());
+  it("still reaches a file named like a command by its path", async () => {
+    const res = await runCli(["./redact"], tempDir());
     expect(res.status).toBe(1);
     expect(res.stderr).toContain('Unexpected argument "./redact"');
   });
 });
 
 describe("--help of the commands", () => {
-  it("prints the help of htv redact and exits 0", () => {
-    const res = runCli(["redact", "--help"]);
+  it("prints the help of htv redact and exits 0", async () => {
+    const res = await runCli(["redact", "--help"]);
     expect(res.status).toBe(0);
     expect(res.stdout).toContain("Usage: htv redact");
     expect(res.stdout).toContain("--mask-hosts");
     expect(res.stderr).toBe("");
-    expect(runCli(["redact", "-h"]).stdout).toBe(res.stdout);
+    expect((await runCli(["redact", "-h"])).stdout).toBe(res.stdout);
   });
 
-  it("prints the help of htv completion and exits 0", () => {
-    const res = runCli(["completion", "--help"]);
+  it("prints the help of htv completion and exits 0", async () => {
+    const res = await runCli(["completion", "--help"]);
     expect(res.status).toBe(0);
     expect(res.stdout).toContain("Usage: htv completion");
     expect(res.stdout).toContain("bash");
@@ -107,22 +105,22 @@ describe("an unknown option", () => {
     );
   });
 
-  it("exits 1 with the suggestion on stderr, for the report and for redact", () => {
-    const report = runCli(["a.har", "--formt", "json"]);
+  it("exits 1 with the suggestion on stderr, for the report and for redact", async () => {
+    const report = await runCli(["a.har", "--formt", "json"]);
     expect(report.status).toBe(1);
     expect(report.stderr).toContain("Unknown option '--formt'. Did you mean '--format'?");
-    const redact = runCli(["redact", "a.har", "--mask-host"]);
+    const redact = await runCli(["redact", "a.har", "--mask-host"]);
     expect(redact.status).toBe(1);
     expect(redact.stderr).toContain("Did you mean '--mask-hosts'?");
   });
 });
 
 describe("the removed --redact flag", () => {
-  it("is an unknown option, with or without a level", () => {
+  it("is an unknown option, with or without a level", async () => {
     for (const arg of ["--redact", "--redact=mask-hosts", "--redact=all"]) {
       expect(() => parseArgs(["a.har", arg])).toThrow(/^Unknown option '--redact(=.*)?'/);
     }
-    const res = runCli(["a.har", "--redact"]);
+    const res = await runCli(["a.har", "--redact"]);
     expect(res.status).toBe(1);
     expect(res.stderr).toContain("Unknown option '--redact'");
     expect(res.stderr).not.toContain("deprecated");

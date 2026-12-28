@@ -110,16 +110,3 @@ export function createDebug(
     },
   };
 }
-
-/** The debug log of the process, on stderr. */
-export const debug = createDebug((text) => process.stderr.write(text));
-
-/**
- * Turns the debug log of the process on when the arguments have --debug, and closes it with the
- * total when the process exits. It reads the raw arguments, so that it also covers a usage error.
- */
-export function startDebug(argv: string[]) {
-  if (!argv.includes("--debug")) return;
-  debug.enable();
-  process.once("exit", () => debug.end());
-}

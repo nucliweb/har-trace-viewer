@@ -1,9 +1,9 @@
-import { describe, it, expect, beforeAll, afterEach } from "vitest";
-import { spawnSync } from "node:child_process";
+import { describe, it, expect, afterEach } from "vitest";
+import { runCli } from "./helpers/run-cli";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { parseArgs } from "../src/cli";
 import { parseRedactArgs } from "../src/redact";
 import {
@@ -15,8 +15,6 @@ import {
 } from "../../core/tests/helpers/secret-har";
 import { recordingPath } from "../../core/tests/helpers/recordings";
 
-const CLI_ROOT = resolve(__dirname, "..");
-const DIST_ENTRY = join(CLI_ROOT, "dist", "index.js");
 const REAL_HAR = recordingPath("warm");
 
 const tempDirs: string[] = [];
@@ -29,8 +27,6 @@ function makeTempDir(): string {
 afterEach(() => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
-
-const runCli = (args: string[]) => spawnSync("node", [DIST_ENTRY, ...args], { encoding: "utf-8" });
 
 // The secrets of the crafted HAR found in a text; a URL keeps its email percent-encoded too.
 const leaks = (text: string) =>
@@ -49,12 +45,6 @@ function writeSecretTrace(): string {
   writeFileSync(path, JSON.stringify(secretTrace()));
   return path;
 }
-
-beforeAll(() => {
-  if (!existsSync(DIST_ENTRY)) {
-    throw new Error(`${DIST_ENTRY} is missing. Run "npm run build" before running the CLI tests.`);
-  }
-});
 
 describe("parseArgs --mask-hosts", () => {
   it("masks third-party hosts with --mask-hosts", () => {
@@ -94,11 +84,11 @@ describe("parseRedactArgs", () => {
 });
 
 describe("htv redact", () => {
-  it("writes a redacted HAR and prints what it redacted", () => {
+  it("writes a redacted HAR and prints what it redacted", async () => {
     const input = writeSecretHar();
     const output = join(makeTempDir(), "shared.har");
 
-    const result = runCli(["redact", input, "-o", output]);
+    const result = await runCli(["redact", input, "-o", output]);
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain(`Redacted HAR written: ${output}`);
@@ -111,11 +101,11 @@ describe("htv redact", () => {
     expect(JSON.parse(har).log.entries).toHaveLength(secretHar().log.entries.length);
   });
 
-  it("writes a HAR htv still analyses", () => {
+  it("writes a HAR htv still analyses", async () => {
     const output = join(makeTempDir(), "shared.har");
-    runCli(["redact", writeSecretHar(), "-o", output]);
+    await runCli(["redact", writeSecretHar(), "-o", output]);
 
-    const result = runCli([output, "--format", "json"]);
+    const result = await runCli([output, "--format", "json"]);
 
     expect(result.status).toBe(0);
     expect(JSON.parse(result.stdout).flow.pages[0].har.entries).toHaveLength(
@@ -123,10 +113,10 @@ describe("htv redact", () => {
     );
   });
 
-  it("masks third-party hosts with --mask-hosts and gzips a .gz output", () => {
+  it("masks third-party hosts with --mask-hosts and gzips a .gz output", async () => {
     const output = join(makeTempDir(), "shared.har.gz");
 
-    const result = runCli(["redact", writeSecretHar(), "-o", output, "--mask-hosts"]);
+    const result = await runCli(["redact", writeSecretHar(), "-o", output, "--mask-hosts"]);
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("3 hosts masked");
@@ -135,8 +125,8 @@ describe("htv redact", () => {
     expect(har).toContain("host-1.redacted");
   });
 
-  it("prints the HAR to stdout without --output, and the counts to stderr", () => {
-    const result = runCli(["redact", writeSecretHar()]);
+  it("prints the HAR to stdout without --output, and the counts to stderr", async () => {
+    const result = await runCli(["redact", writeSecretHar()]);
 
     expect(result.status).toBe(0);
     expect(leaks(result.stdout)).toEqual([]);
@@ -144,8 +134,8 @@ describe("htv redact", () => {
     expect(result.stderr).toMatch(/^Redacted: 7 cookie values/);
   });
 
-  it("fails without a HAR", () => {
-    const result = runCli(["redact"]);
+  it("fails without a HAR", async () => {
+    const result = await runCli(["redact"]);
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("htv redact needs one HAR file");
@@ -172,22 +162,22 @@ describe("htv redact", () => {
       '{"traceEvents":[]}',
       "expected a HAR but this is a Chrome trace",
     ],
-  ])("names the file and writes nothing for %s", (_case, name, content, message) => {
+  ])("names the file and writes nothing for %s", async (_case, name, content, message) => {
     const dir = makeTempDir();
     const input = join(dir, name);
     if (content !== null) writeFileSync(input, content);
     const output = join(dir, "out.har");
-    const result = runCli(["redact", input, "-o", output]);
+    const result = await runCli(["redact", input, "-o", output]);
     expect(result.status).toBe(1);
     expect(result.stderr.trim()).toBe(`${input}: ${message}`);
     expect(result.stdout).toBe("");
     expect(existsSync(output)).toBe(false);
   });
 
-  it("redacts a real recording", () => {
+  it("redacts a real recording", async () => {
     const output = join(makeTempDir(), "shared.har");
 
-    const result = runCli(["redact", REAL_HAR, "-o", output]);
+    const result = await runCli(["redact", REAL_HAR, "-o", output]);
 
     expect(result.stdout).toContain("Redacted: 6 query values, 26 bodies");
     expect(readFileSync(output, "utf-8")).not.toContain("1403848601.1770921786");
@@ -199,9 +189,9 @@ const MASKED_DOCUMENT_URL =
 const VENDORS = /vendor-one|vendor-two|vendor-three/;
 
 describe("htv reports mask their secrets by default", () => {
-  it("masks the page name given with --page, unnumbered, and prints no notice", () => {
+  it("masks the page name given with --page, unnumbered, and prints no notice", async () => {
     const name = `Account?token=${SECRETS.pageToken} of ${SECRETS.email}`;
-    const result = runCli(["--page", name, writeSecretHar(), "--format", "json"]);
+    const result = await runCli(["--page", name, writeSecretHar(), "--format", "json"]);
 
     expect(result.status).toBe(0);
     expect(leaks(result.stdout)).toEqual([]);
@@ -211,9 +201,9 @@ describe("htv reports mask their secrets by default", () => {
     expect(result.stderr).toBe("");
   });
 
-  it("masks the page name of the second side of a comparison", () => {
+  it("masks the page name of the second side of a comparison", async () => {
     const har = writeSecretHar();
-    const result = runCli([
+    const result = await runCli([
       "--page",
       `A ${SECRETS.email}`,
       har,
@@ -227,7 +217,7 @@ describe("htv reports mask their secrets by default", () => {
     expect(JSON.parse(result.stdout).a.pages[0].name).toBe("A [email]");
   });
 
-  it("leaves no secret of the HAR or its trace in the JSON and HTML reports", () => {
+  it("leaves no secret of the HAR or its trace in the JSON and HTML reports", async () => {
     const har = writeSecretHar();
     const trace = writeSecretTrace();
     const output = join(makeTempDir(), "report.html");
@@ -235,8 +225,8 @@ describe("htv reports mask their secrets by default", () => {
       expect.arrayContaining(Object.values(SECRETS))
     );
 
-    const json = runCli([har, trace, "--format", "json"]);
-    const html = runCli([har, trace, "-o", output]);
+    const json = await runCli([har, trace, "--format", "json"]);
+    const html = await runCli([har, trace, "-o", output]);
 
     expect(json.status).toBe(0);
     expect(html.status).toBe(0);
@@ -249,20 +239,20 @@ describe("htv reports mask their secrets by default", () => {
   });
 
   for (const format of ["findings", "markdown", "csv", "mermaid"]) {
-    it(`leaves no secret of the HAR or its trace in the ${format} output`, () => {
-      const result = runCli([writeSecretHar(), writeSecretTrace(), "--format", format]);
+    it(`leaves no secret of the HAR or its trace in the ${format} output`, async () => {
+      const result = await runCli([writeSecretHar(), writeSecretTrace(), "--format", format]);
 
       expect(result.status).toBe(0);
       expect(leaks(result.stdout)).toEqual([]);
     });
   }
 
-  it("keeps every header with its secrets masked in the JSON and HTML reports", () => {
+  it("keeps every header with its secrets masked in the JSON and HTML reports", async () => {
     const har = writeSecretHar();
     const output = join(makeTempDir(), "report.html");
 
-    const json = runCli([har, "--format", "json"]).stdout;
-    expect(runCli([har, "-o", output]).status).toBe(0);
+    const json = (await runCli([har, "--format", "json"])).stdout;
+    expect((await runCli([har, "-o", output])).status).toBe(0);
     const html = readFileSync(output, "utf-8");
 
     for (const text of [json, html]) {
@@ -281,12 +271,12 @@ describe("htv reports mask their secrets by default", () => {
 });
 
 describe("htv --mask-hosts", () => {
-  it("masks third-party hosts in every header of the JSON and HTML reports, and counts them on stderr", () => {
+  it("masks third-party hosts in every header of the JSON and HTML reports, and counts them on stderr", async () => {
     const har = writeSecretHar();
     const output = join(makeTempDir(), "report.html");
 
-    const jsonRun = runCli([har, "--format", "json", "--mask-hosts"]);
-    expect(runCli([har, "-o", output, "--mask-hosts"]).status).toBe(0);
+    const jsonRun = await runCli([har, "--format", "json", "--mask-hosts"]);
+    expect((await runCli([har, "-o", output, "--mask-hosts"])).status).toBe(0);
     const html = readFileSync(output, "utf-8");
 
     for (const text of [jsonRun.stdout, html]) {
@@ -300,8 +290,8 @@ describe("htv --mask-hosts", () => {
     );
   });
 
-  it("masks the page name and keeps parse-time placeholders unnumbered", () => {
-    const result = runCli([
+  it("masks the page name and keeps parse-time placeholders unnumbered", async () => {
+    const result = await runCli([
       "--page",
       `Account ${SECRETS.email}`,
       writeSecretHar(),
@@ -315,8 +305,8 @@ describe("htv --mask-hosts", () => {
   });
 
   for (const format of ["findings", "markdown", "csv", "mermaid"]) {
-    it(`masks the hosts of the ${format} output`, () => {
-      const result = runCli([writeSecretHar(), "--format", format, "--mask-hosts"]);
+    it(`masks the hosts of the ${format} output`, async () => {
+      const result = await runCli([writeSecretHar(), "--format", format, "--mask-hosts"]);
 
       expect(result.status).toBe(0);
       expect(leaks(result.stdout)).toEqual([]);
@@ -324,10 +314,10 @@ describe("htv --mask-hosts", () => {
     });
   }
 
-  it("masks both sides of a comparison with the same hosts", () => {
+  it("masks both sides of a comparison with the same hosts", async () => {
     const har = writeSecretHar();
 
-    const result = runCli([har, "--compare-with", har, "--format", "json", "--mask-hosts"]);
+    const result = await runCli([har, "--compare-with", har, "--format", "json", "--mask-hosts"]);
 
     expect(result.status).toBe(0);
     expect(leaks(result.stdout)).toEqual([]);

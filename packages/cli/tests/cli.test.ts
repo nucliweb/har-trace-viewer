@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeAll, afterEach } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { FLOW_VERSION } from "@htv/core";
-import { spawnSync } from "node:child_process";
+import { runCli } from "./helpers/run-cli";
 import {
   existsSync,
   mkdtempSync,
@@ -18,7 +18,6 @@ import { firefoxHar, twoPageHar } from "../../core/tests/helpers/firefox-har";
 import { wptHar } from "../../core/tests/helpers/wpt-har";
 
 const CLI_ROOT = resolve(__dirname, "..");
-const DIST_ENTRY = join(CLI_ROOT, "dist", "index.js");
 const FIXTURES = resolve(CLI_ROOT, "..", "core", "tests", "fixtures");
 const HAR = join(FIXTURES, "webperf-snippets.har.fixture.json");
 const TRACE = join(FIXTURES, "webperf-snippets.trace.fixture.json");
@@ -34,10 +33,6 @@ afterEach(() => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function runCli(args: string[]) {
-  return spawnSync("node", [DIST_ENTRY, ...args], { encoding: "utf-8" });
-}
-
 function extractCompare(html: string): Record<string, unknown> | null {
   const match = html.match(/window\.__HTV_COMPARE__ = (.*?);<\/script>/s);
   return match ? JSON.parse(match[1]) : null;
@@ -48,14 +43,6 @@ function extractFlow(html: string): Record<string, unknown> {
   if (!match) throw new Error("window.__HTV_FLOW__ not found in index.html");
   return JSON.parse(match[1]);
 }
-
-// The end-to-end tests run the built CLI. The build takes ~10 s, so it is not
-// triggered here: run `npm run build` before `npm test`.
-beforeAll(() => {
-  if (!existsSync(DIST_ENTRY)) {
-    throw new Error(`${DIST_ENTRY} is missing. Run "npm run build" before running the CLI tests.`);
-  }
-});
 
 describe("parseArgs", () => {
   it("parses a single page with har and trace", () => {
@@ -219,8 +206,8 @@ describe("parseArgs", () => {
 describe("--help, --version and --output (built CLI)", () => {
   const pkgVersion = JSON.parse(readFileSync(join(CLI_ROOT, "package.json"), "utf-8")).version;
 
-  it("prints the usage to stdout and exits 0 with --help", () => {
-    const res = runCli(["--help"]);
+  it("prints the usage to stdout and exits 0 with --help", async () => {
+    const res = await runCli(["--help"]);
     expect(res.status).toBe(0);
     expect(res.stdout).toContain("Usage");
     expect(res.stdout).toContain("--bundle");
@@ -230,16 +217,16 @@ describe("--help, --version and --output (built CLI)", () => {
     expect(res.stdout).toContain("--runs <median|all|N>");
   });
 
-  it("lists every output format and the --output extensions that pick one", () => {
-    const { stdout } = runCli(["--help"]);
+  it("lists every output format and the --output extensions that pick one", async () => {
+    const { stdout } = await runCli(["--help"]);
     const flat = stdout.replace(/\s+/g, " ");
     expect(flat).toContain("tui | html | json | findings | markdown | csv | mermaid.");
     expect(flat).toContain("[--format tui|html|json|findings|markdown|csv|mermaid]");
     expect(flat).toMatch(/file\.md, file\.csv/);
   });
 
-  it("mentions every option parseArgs accepts", () => {
-    const { stdout } = runCli(["--help"]);
+  it("mentions every option parseArgs accepts", async () => {
+    const { stdout } = await runCli(["--help"]);
     for (const flag of [
       "--page",
       "--har",
@@ -267,30 +254,30 @@ describe("--help, --version and --output (built CLI)", () => {
     }
   });
 
-  it("prints the package.json version and exits 0 with --version", () => {
-    const res = runCli(["--version"]);
+  it("prints the package.json version and exits 0 with --version", async () => {
+    const res = await runCli(["--version"]);
     expect(res.status).toBe(0);
     expect(res.stdout.trim()).toBe(pkgVersion);
   });
 
-  it("exits 1 with Unknown option and the usage for an unknown flag", () => {
-    const res = runCli(["--foo"]);
+  it("exits 1 with Unknown option and the usage for an unknown flag", async () => {
+    const res = await runCli(["--foo"]);
     expect(res.status).toBe(1);
     expect(res.stderr).toContain("Unknown option '--foo'");
     expect(res.stderr).toContain("Usage");
   });
 
-  it("writes a single file to a .html output path with --bundle", () => {
+  it("writes a single file to a .html output path with --bundle", async () => {
     const target = join(makeTempDir(), "out.html");
-    const res = runCli(["--har", HAR, "--output", target, "--bundle"]);
+    const res = await runCli(["--har", HAR, "--output", target, "--bundle"]);
     expect(res.status).toBe(0);
     expect(readFileSync(target, "utf-8")).toContain("window.__HTV_FLOW__");
     expect(readdirSync(join(target, ".."))).toEqual(["out.html"]);
   });
 
-  it("writes a self-contained single file to a .html output path, --bundle or not", () => {
+  it("writes a self-contained single file to a .html output path, --bundle or not", async () => {
     const target = join(makeTempDir(), "out.html");
-    const res = runCli(["--har", HAR, "--output", target]);
+    const res = await runCli(["--har", HAR, "--output", target]);
     expect(res.status, res.stderr).toBe(0);
     const html = readFileSync(target, "utf-8");
     expect(html).toContain("window.__HTV_FLOW__");
@@ -298,37 +285,44 @@ describe("--help, --version and --output (built CLI)", () => {
     expect(readdirSync(join(target, ".."))).toEqual(["out.html"]);
   });
 
-  it("reads a gzipped HAR", () => {
+  it("reads a gzipped HAR", async () => {
     const dir = makeTempDir();
     const gz = join(dir, "a.har.gz");
     writeFileSync(gz, gzipSync(readFileSync(HAR)));
-    const res = runCli(["--har", gz, "--output", join(dir, "out")]);
+    const res = await runCli(["--har", gz, "--output", join(dir, "out")]);
     expect(res.status).toBe(0);
   });
 });
 
 describe("usage errors (built CLI)", () => {
-  it("exits 1 and prints usage without arguments", () => {
-    const res = runCli([]);
+  it("exits 1 and prints usage without arguments", async () => {
+    const res = await runCli([]);
     expect(res.status).toBe(1);
     expect(res.stderr).toContain("Usage:");
   });
 
-  it("exits 1 listing the valid values when --region is unknown", () => {
-    const res = runCli(["--har", HAR, "--region", "mars", "--output", join(makeTempDir(), "out")]);
+  it("exits 1 listing the valid values when --region is unknown", async () => {
+    const res = await runCli([
+      "--har",
+      HAR,
+      "--region",
+      "mars",
+      "--output",
+      join(makeTempDir(), "out"),
+    ]);
     expect(res.status).toBe(1);
     expect(res.stderr).toContain('Invalid --region "mars"');
     expect(res.stderr).toContain("default, cn");
   });
 
-  it("exits 1 with a Missing --har message when a page has no har", () => {
-    const res = runCli(["--page", "X", "--output", join(makeTempDir(), "out")]);
+  it("exits 1 with a Missing --har message when a page has no har", async () => {
+    const res = await runCli(["--page", "X", "--output", join(makeTempDir(), "out")]);
     expect(res.status).toBe(1);
     expect(res.stderr).toContain('Missing --har for page "X"');
   });
 
-  it("exits 1 explaining that a trace given alone needs the HAR of its recording", () => {
-    const res = runCli([TRACE, "--output", join(makeTempDir(), "out")]);
+  it("exits 1 explaining that a trace given alone needs the HAR of its recording", async () => {
+    const res = await runCli([TRACE, "--output", join(makeTempDir(), "out")]);
     expect(res.status).toBe(1);
     expect(res.stderr).toContain(
       `${TRACE} is a Chrome trace: it needs the HAR of the same recording, e.g. htv page.har ${TRACE}`
@@ -338,16 +332,16 @@ describe("usage errors (built CLI)", () => {
 });
 
 describe("a HAR saved with a .json name (built CLI)", () => {
-  it("reports a HAR given alone as .json, which its name alone would read as a trace", () => {
+  it("reports a HAR given alone as .json, which its name alone would read as a trace", async () => {
     const output = join(makeTempDir(), "report.json");
-    const res = runCli([HAR, "--output", output]);
+    const res = await runCli([HAR, "--output", output]);
     expect(res.stderr).not.toContain("is a Chrome trace");
     expect(res.status).toBe(0);
     expect(JSON.parse(readFileSync(output, "utf8")).flow.pages).toHaveLength(1);
   });
 
-  it("still asks for the HAR when the lone .json file is a trace", () => {
-    const res = runCli([TRACE, "--output", join(makeTempDir(), "out")]);
+  it("still asks for the HAR when the lone .json file is a trace", async () => {
+    const res = await runCli([TRACE, "--output", join(makeTempDir(), "out")]);
     expect(res.status).toBe(1);
     expect(res.stderr).toContain("is a Chrome trace: it needs the HAR of the same recording");
   });
@@ -362,8 +356,8 @@ describe("files given without a flag are classified by content (built CLI)", () 
     }
     return dir;
   };
-  const report = (args: string[]) => {
-    const res = runCli([...args, "--format", "json"]);
+  const report = async (args: string[]) => {
+    const res = await runCli([...args, "--format", "json"]);
     expect(res.stderr).toBe("");
     expect(res.status).toBe(0);
     const [page] = JSON.parse(res.stdout).flow.pages;
@@ -373,9 +367,9 @@ describe("files given without a flag are classified by content (built CLI)", () 
   it.each([
     ["HAR first", ["capture.json", "trace.json"]],
     ["trace first", ["trace.json", "capture.json"]],
-  ])("takes a HAR and a trace both named .json by content, %s", (_label, order) => {
+  ])("takes a HAR and a trace both named .json by content, %s", async (_label, order) => {
     const dir = stage({ "capture.json": HAR, "trace.json": TRACE });
-    const page = report(order.map((name) => join(dir, name)));
+    const page = await report(order.map((name) => join(dir, name)));
     expect(page.har.entries.length).toBeGreaterThan(0);
     expect(page.trace).toBeTruthy();
   });
@@ -387,47 +381,47 @@ describe("files given without a flag are classified by content (built CLI)", () 
       '{"foo":1}',
       "other.json: expected a HAR (log.entries) but found neither a HAR nor a Chrome trace",
     ],
-  ])("says what is wrong with a lone .json that is %s", (_label, text, message) => {
+  ])("says what is wrong with a lone .json that is %s", async (_label, text, message) => {
     const dir = makeTempDir();
     const file = join(dir, message.split(":")[0]);
     writeFileSync(file, text);
-    const res = runCli([file, "--format", "json"]);
+    const res = await runCli([file, "--format", "json"]);
     expect(res.status).toBe(1);
     expect(res.stderr).toContain(`${dir}/${message}`);
     expect(res.stderr).not.toContain("is a Chrome trace");
   });
 
-  it("takes gzipped files by content too", () => {
+  it("takes gzipped files by content too", async () => {
     const dir = stage({ "capture.json.gz": HAR, "trace.json.gz": TRACE }, true);
-    const page = report([join(dir, "trace.json.gz"), join(dir, "capture.json.gz")]);
+    const page = await report([join(dir, "trace.json.gz"), join(dir, "capture.json.gz")]);
     expect(page.trace).toBeTruthy();
   });
 
-  it("keeps a .har with a .json trace working", () => {
+  it("keeps a .har with a .json trace working", async () => {
     const dir = stage({ "page.har": HAR, "trace.json": TRACE });
-    expect(report([join(dir, "page.har"), join(dir, "trace.json")]).trace).toBeTruthy();
+    expect((await report([join(dir, "page.har"), join(dir, "trace.json")])).trace).toBeTruthy();
   });
 
-  it("names both files when two .json files are traces", () => {
+  it("names both files when two .json files are traces", async () => {
     const dir = stage({ "a.json": TRACE, "b.json": TRACE });
-    const res = runCli([join(dir, "a.json"), join(dir, "b.json")]);
+    const res = await runCli([join(dir, "a.json"), join(dir, "b.json")]);
     expect(res.status).toBe(1);
     expect(res.stdout).toBe("");
     expect(res.stderr).toContain(`${join(dir, "a.json")} is a Chrome trace`);
     expect(res.stderr).toContain(`${join(dir, "b.json")} is a Chrome trace`);
   });
 
-  it("names both files when two .json files are HARs", () => {
+  it("names both files when two .json files are HARs", async () => {
     const dir = stage({ "a.json": HAR, "b.json": HAR });
-    const res = runCli([join(dir, "a.json"), join(dir, "b.json")]);
+    const res = await runCli([join(dir, "a.json"), join(dir, "b.json")]);
     expect(res.status).toBe(1);
     expect(res.stderr).toContain(`${join(dir, "a.json")} is a HAR`);
     expect(res.stderr).toContain(`${join(dir, "b.json")} is a HAR`);
   });
 
-  it("keeps one pair per --page", () => {
+  it("keeps one pair per --page", async () => {
     const dir = stage({ "a.json": HAR, "at.json": TRACE, "b.json": HAR });
-    const res = runCli([
+    const res = await runCli([
       "--page",
       "A",
       join(dir, "at.json"),
@@ -443,17 +437,17 @@ describe("files given without a flag are classified by content (built CLI)", () 
     expect(pages.map((p: { trace?: unknown }) => Boolean(p.trace))).toEqual([true, false]);
   });
 
-  it("reports three .json files for one page as too many", () => {
+  it("reports three .json files for one page as too many", async () => {
     const dir = stage({ "a.json": HAR, "b.json": TRACE, "c.json": TRACE });
-    const res = runCli(["a.json", "b.json", "c.json"].map((n) => join(dir, n)));
+    const res = await runCli(["a.json", "b.json", "c.json"].map((n) => join(dir, n)));
     expect(res.status).toBe(1);
     expect(res.stderr).toContain("3 .json files");
   });
 
   describe("a missing file is reported as missing", () => {
-    const missing = (args: (dir: string) => string[], file: string) => {
+    const missing = async (args: (dir: string) => string[], file: string) => {
       const dir = stage({ "page.har": HAR });
-      const res = runCli(args(dir));
+      const res = await runCli(args(dir));
       expect(res.status).toBe(1);
       expect(res.stdout).toBe("");
       expect(res.stderr.trim()).toBe(`${join(dir, file)}: no such file or directory`);
@@ -489,8 +483,8 @@ describe("files given without a flag are classified by content (built CLI)", () 
 });
 
 describe("unreadable recordings (built CLI)", () => {
-  const fail = (args: string[]) => {
-    const res = runCli(args);
+  const fail = async (args: string[]) => {
+    const res = await runCli(args);
     expect(res.status).toBe(1);
     expect(res.stdout).toBe("");
     expect(res.stderr.trim().split("\n")).toHaveLength(1);
@@ -503,55 +497,55 @@ describe("unreadable recordings (built CLI)", () => {
     return path;
   };
 
-  it("names a missing .har.gz file instead of crashing on an unhandled stream error", () => {
+  it("names a missing .har.gz file instead of crashing on an unhandled stream error", async () => {
     const path = join(makeTempDir(), "missing.har.gz");
-    const message = fail([path, "--format", "json"]);
+    const message = await fail([path, "--format", "json"]);
     expect(message).toContain(path);
     expect(message).toMatch(/no such file/i);
   });
 
-  it("names a missing plain HAR file", () => {
+  it("names a missing plain HAR file", async () => {
     const path = join(makeTempDir(), "missing.har");
-    expect(fail([path, "--format", "json"])).toContain(path);
+    expect(await fail([path, "--format", "json"])).toContain(path);
   });
 
-  it("says a trace passed as the HAR is a trace", () => {
-    expect(fail(["--har", TRACE, "--format", "json"])).toBe(
+  it("says a trace passed as the HAR is a trace", async () => {
+    expect(await fail(["--har", TRACE, "--format", "json"])).toBe(
       `${TRACE}: expected a HAR but this is a Chrome trace`
     );
   });
 
-  it("says a HAR passed as the trace is a HAR", () => {
-    expect(fail(["--har", HAR, "--trace", HAR, "--format", "json"])).toBe(
+  it("says a HAR passed as the trace is a HAR", async () => {
+    expect(await fail(["--har", HAR, "--trace", HAR, "--format", "json"])).toBe(
       `${HAR}: expected a Chrome trace but this is a HAR`
     );
   });
 
-  it("says a text file is not JSON", () => {
+  it("says a text file is not JSON", async () => {
     const path = write("notes.har", "this is not json");
-    expect(fail([path, "--format", "json"])).toContain(
+    expect(await fail([path, "--format", "json"])).toContain(
       `${path}: expected a HAR, but the file is not valid JSON`
     );
   });
 
-  it("says other JSON is neither a HAR nor a trace", () => {
+  it("says other JSON is neither a HAR nor a trace", async () => {
     const path = write("other.har", '{"foo":1}');
-    expect(fail([path, "--format", "json"])).toBe(
+    expect(await fail([path, "--format", "json"])).toBe(
       `${path}: expected a HAR (log.entries) but found neither a HAR nor a Chrome trace`
     );
   });
 
-  it("reads an array-format trace like a traceEvents one", () => {
+  it("reads an array-format trace like a traceEvents one", async () => {
     const events = (JSON.parse(readFileSync(TRACE, "utf-8")) as { traceEvents: unknown[] })
       .traceEvents;
     const path = write("events.json", JSON.stringify(events));
-    const res = runCli(["--har", HAR, "--trace", path, "--format", "json"]);
+    const res = await runCli(["--har", HAR, "--trace", path, "--format", "json"]);
     expect(res.status).toBe(0);
     expect(res.stderr).toBe("");
   });
 
-  it("names the file for --list-pages too", () => {
-    expect(fail(["--har", TRACE, "--list-pages"])).toContain(TRACE);
+  it("names the file for --list-pages too", async () => {
+    expect(await fail(["--har", TRACE, "--list-pages"])).toContain(TRACE);
   });
 });
 
@@ -569,7 +563,7 @@ describe("validateArgs — a trace without its HAR", () => {
 });
 
 describe("end to end without --bundle (built CLI)", () => {
-  it("generates index.html and assets with the flow injected safely", () => {
+  it("generates index.html and assets with the flow injected safely", async () => {
     const dir = makeTempDir();
     const hostileHar = JSON.parse(readFileSync(HAR, "utf-8"));
     hostileHar.log.entries[0].request.url += "?q=</script><script>alert(1)</script>";
@@ -577,7 +571,16 @@ describe("end to end without --bundle (built CLI)", () => {
     writeFileSync(harPath, JSON.stringify(hostileHar));
     const out = join(dir, "report");
 
-    const res = runCli(["--page", "My Page", "--har", harPath, "--trace", TRACE, "--output", out]);
+    const res = await runCli([
+      "--page",
+      "My Page",
+      "--har",
+      harPath,
+      "--trace",
+      TRACE,
+      "--output",
+      out,
+    ]);
     expect(res.status, res.stderr).toBe(0);
 
     const assets = readdirSync(join(out, "assets"));
@@ -598,7 +601,7 @@ describe("end to end without --bundle (built CLI)", () => {
   });
 });
 
-describe("embedded flow size (built CLI)", () => {
+describe("embedded flow size (built CLI)", async () => {
   interface EmbeddedEntry {
     url: string;
     responseHeaders: Record<string, string>;
@@ -608,15 +611,15 @@ describe("embedded flow size (built CLI)", () => {
     steps: Record<string, unknown>[];
   }
 
-  function generate(): EmbeddedFlow {
+  async function generate(): Promise<EmbeddedFlow> {
     const out = join(makeTempDir(), "report");
-    const res = runCli(["--page", "Home", "--har", HAR, "--trace", TRACE, "--output", out]);
+    const res = await runCli(["--page", "Home", "--har", HAR, "--trace", TRACE, "--output", out]);
     expect(res.status, res.stderr).toBe(0);
     return extractFlow(readFileSync(join(out, "index.html"), "utf-8")) as unknown as EmbeddedFlow;
   }
 
-  it("steps reference the page entries by index instead of embedding copies", () => {
-    const flow = generate();
+  it("steps reference the page entries by index instead of embedding copies", async () => {
+    const flow = await generate();
     const { entries } = flow.pages[0].har;
 
     const refs = flow.steps.flatMap((step) => [
@@ -631,9 +634,9 @@ describe("embedded flow size (built CLI)", () => {
     }
   });
 
-  it("embeds only the allow-listed response headers", () => {
+  it("embeds only the allow-listed response headers", async () => {
     const names = new Set(
-      generate().pages[0].har.entries.flatMap((e) => Object.keys(e.responseHeaders))
+      (await generate()).pages[0].har.entries.flatMap((e) => Object.keys(e.responseHeaders))
     );
 
     expect(names.has("cache-control")).toBe(true);
@@ -661,11 +664,11 @@ describe("client region (built CLI)", () => {
     pageAnalyses: { nodes: { id: string }[] }[];
   }
 
-  it("draws the GFW topology and prints a note when latencies suggest China", () => {
+  it("draws the GFW topology and prints a note when latencies suggest China", async () => {
     const dir = makeTempDir();
     const out = join(dir, "report");
 
-    const res = runCli(["--har", writeSlowHar(dir), "--output", out]);
+    const res = await runCli(["--har", writeSlowHar(dir), "--output", out]);
     expect(res.status, res.stderr).toBe(0);
     expect(res.stderr).toContain(
       "Note: latencies look compatible with China/GFW routing (document DNS 320ms ≥ 300ms, max TCP connect 650ms ≥ 500ms), so the report draws the GFW topology. A slow or mobile network shows the same latencies: pass --region default to draw the default topology."
@@ -682,9 +685,9 @@ describe("client region (built CLI)", () => {
 
   const hasGfw = (flow: EmbeddedFlow) => flow.pageAnalyses[0].nodes.some((n) => n.id === "gfw");
 
-  it("draws each side of a comparison with the region its own latencies suggest", () => {
+  it("draws each side of a comparison with the region its own latencies suggest", async () => {
     const dir = makeTempDir();
-    const chinaFirst = runCli([
+    const chinaFirst = await runCli([
       "--har",
       writeSlowHar(dir),
       "--compare-with",
@@ -697,7 +700,7 @@ describe("client region (built CLI)", () => {
     expect([first.a.clientRegion, hasGfw(first.a)]).toEqual(["cn", true]);
     expect([first.b.clientRegion, hasGfw(first.b)]).toEqual(["default", false]);
 
-    const chinaSecond = runCli([
+    const chinaSecond = await runCli([
       "--har",
       HAR,
       "--compare-with",
@@ -715,10 +718,10 @@ describe("client region (built CLI)", () => {
     expect(chinaSecond.stderr).not.toContain("A's latencies");
   });
 
-  it("takes A's region from --region and B's from --compare-region", () => {
+  it("takes A's region from --region and B's from --compare-region", async () => {
     const dir = makeTempDir();
     const slow = writeSlowHar(dir);
-    const res = runCli([
+    const res = await runCli([
       "--har",
       slow,
       "--region",
@@ -737,11 +740,11 @@ describe("client region (built CLI)", () => {
     expect([b.clientRegion, hasGfw(b)]).toEqual(["cn", true]);
   });
 
-  it("builds the GFW topology with --region cn and prints no note", () => {
+  it("builds the GFW topology with --region cn and prints no note", async () => {
     const dir = makeTempDir();
     const out = join(dir, "report");
 
-    const res = runCli(["--har", writeSlowHar(dir), "--region", "cn", "--output", out]);
+    const res = await runCli(["--har", writeSlowHar(dir), "--region", "cn", "--output", out]);
     expect(res.status, res.stderr).toBe(0);
     expect(res.stderr).not.toContain("Note:");
 
@@ -752,9 +755,9 @@ describe("client region (built CLI)", () => {
     expect(flow.pageAnalyses[0].nodes.map((n) => n.id)).toContain("gfw");
   });
 
-  it("keeps the default topology and prints no note when --region default is explicit", () => {
+  it("keeps the default topology and prints no note when --region default is explicit", async () => {
     const dir = makeTempDir();
-    const res = runCli([
+    const res = await runCli([
       "--har",
       writeSlowHar(dir),
       "--region",
@@ -822,9 +825,9 @@ describe("bundleHtml local inlining", () => {
 });
 
 describe("--bundle end to end (built CLI)", () => {
-  it("produces a self-contained index.html with embedded fonts and no external URLs", () => {
+  it("produces a self-contained index.html with embedded fonts and no external URLs", async () => {
     const out = join(makeTempDir(), "report");
-    const res = runCli([
+    const res = await runCli([
       "--page",
       "P",
       "--har",
@@ -854,18 +857,18 @@ describe("--bundle end to end (built CLI)", () => {
   });
 });
 
-describe("multi-page HAR (built CLI)", () => {
+describe("multi-page HAR (built CLI)", async () => {
   interface EmbeddedFlow {
     pages: { name: string }[];
     steps: { title: string }[];
   }
 
-  function generate(extraArgs: string[]) {
+  async function generate(extraArgs: string[]) {
     const dir = makeTempDir();
     const harPath = join(dir, "journey.har");
     writeFileSync(harPath, JSON.stringify(twoPageHar()));
     const out = join(dir, "report");
-    const res = runCli([...extraArgs, "--har", harPath, "--output", out]);
+    const res = await runCli([...extraArgs, "--har", harPath, "--output", out]);
     expect(res.status, res.stderr).toBe(0);
     const flow = extractFlow(
       readFileSync(join(out, "index.html"), "utf-8")
@@ -873,21 +876,21 @@ describe("multi-page HAR (built CLI)", () => {
     return { res, flow, harPath };
   }
 
-  it("expands a HAR with two pages into two flow pages named after their titles", () => {
-    const { res, flow, harPath } = generate([]);
+  it("expands a HAR with two pages into two flow pages named after their titles", async () => {
+    const { res, flow, harPath } = await generate([]);
 
     expect(flow.pages.map((p) => p.name)).toEqual(["Home", "Checkout"]);
     expect(flow.steps.filter((s) => s.title.startsWith("→ User navigates to ")).length).toBe(1);
     expect(res.stderr).toContain(`Note: ${harPath} contains 2 pages; expanded into 2 flow pages.`);
   });
 
-  it("prefixes an explicit --page name", () => {
-    const { flow } = generate(["--page", "Shop"]);
+  it("prefixes an explicit --page name", async () => {
+    const { flow } = await generate(["--page", "Shop"]);
     expect(flow.pages.map((p) => p.name)).toEqual(["Shop · Home", "Shop · Checkout"]);
   });
 
-  it("prints no note for a single-page HAR", () => {
-    const res = runCli(["--har", HAR, "--output", join(makeTempDir(), "out")]);
+  it("prints no note for a single-page HAR", async () => {
+    const res = await runCli(["--har", HAR, "--output", join(makeTempDir(), "out")]);
     expect(res.stderr).not.toContain("expanded into");
   });
 });
@@ -907,43 +910,44 @@ describe("selecting pages of a multi-page HAR (built CLI)", () => {
     return flow.pages.map((p) => p.name);
   }
 
-  it("generates only the page selected by id", () => {
+  it("generates only the page selected by id", async () => {
     const { dir, harPath } = writeWptHar();
     const out = join(dir, "report");
-    const res = runCli(["--har", harPath, "--select", "page_2", "--output", out]);
+    const res = await runCli(["--har", harPath, "--select", "page_2", "--output", out]);
     expect(res.status, res.stderr).toBe(0);
     expect(pageNames(out)).toEqual(["Run 2 · First view"]);
     expect(res.stderr).toContain("expanded into 1 flow page.");
   });
 
-  it("selects several pages with a comma-separated list or a title match", () => {
+  it("selects several pages with a comma-separated list or a title match", async () => {
     const { dir, harPath } = writeWptHar();
     const byIds = join(dir, "ids");
     expect(
-      runCli(["--har", harPath, "--select", "page_1_0_1,page_2_0_1", "--output", byIds]).status
+      (await runCli(["--har", harPath, "--select", "page_1_0_1,page_2_0_1", "--output", byIds]))
+        .status
     ).toBe(0);
     expect(pageNames(byIds)).toEqual(["Run 1 · First view", "Run 2 · First view"]);
 
     const byTitle = join(dir, "title");
     expect(
-      runCli(["--har", harPath, "--select", "Run 1, Repeat", "--output", byTitle]).status
+      (await runCli(["--har", harPath, "--select", "Run 1, Repeat", "--output", byTitle])).status
     ).toBe(0);
     expect(pageNames(byTitle)).toEqual(["Run 1 · Repeat view"]);
   });
 
-  it("prints the pages with --list-pages and generates nothing", () => {
+  it("prints the pages with --list-pages and generates nothing", async () => {
     const { dir, harPath } = writeWptHar();
-    const res = runCli(["--har", harPath, "--list-pages"]);
+    const res = await runCli(["--har", harPath, "--list-pages"]);
     expect(res.status, res.stderr).toBe(0);
     for (const id of ["page_1_0_1", "page_1_1_1", "page_2_0_1"]) expect(res.stdout).toContain(id);
     expect(res.stdout).toContain("4 entries");
     expect(readdirSync(dir)).toEqual(["wpt.har"]);
   });
 
-  it("exits 1 listing the available pages when the selection is unknown", () => {
+  it("exits 1 listing the available pages when the selection is unknown", async () => {
     const { dir, harPath } = writeWptHar();
     const out = join(dir, "report");
-    const res = runCli(["--har", harPath, "--select", "page_9_9_9", "--output", out]);
+    const res = await runCli(["--har", harPath, "--select", "page_9_9_9", "--output", out]);
     expect(res.status).toBe(1);
     expect(res.stderr).toContain("No page matches the selection");
     expect(res.stderr).toContain("page_1_1_1");
@@ -951,7 +955,7 @@ describe("selecting pages of a multi-page HAR (built CLI)", () => {
   });
 });
 
-describe("runs of a WebPageTest HAR (built CLI)", () => {
+describe("runs of a WebPageTest HAR (built CLI)", async () => {
   const WPT_RUNS = join(FIXTURES, "wpt-runs.har.fixture.json");
 
   interface JsonReport {
@@ -961,15 +965,15 @@ describe("runs of a WebPageTest HAR (built CLI)", () => {
     };
   }
 
-  function report(args: string[]) {
-    const res = runCli(["--har", WPT_RUNS, ...args, "--format", "json"]);
+  async function report(args: string[]) {
+    const res = await runCli(["--har", WPT_RUNS, ...args, "--format", "json"]);
     expect(res.status, res.stderr).toBe(0);
     const { flow } = JSON.parse(res.stdout) as JsonReport;
     return { res, flow, ids: flow.pages.map((p) => p.har.pages[0].id) };
   }
 
-  it("keeps the median run of each view by default, named as such, with the spread", () => {
-    const { res, flow, ids } = report([]);
+  it("keeps the median run of each view by default, named as such, with the spread", async () => {
+    const { res, flow, ids } = await report([]);
     expect(ids).toEqual(["page_2_0_1", "page_3_1_1"]);
     expect(flow.pages.map((p) => p.name)).toEqual([
       "Run 2 · First view (median of 3 runs)",
@@ -984,48 +988,50 @@ describe("runs of a WebPageTest HAR (built CLI)", () => {
     expect(res.stderr).toContain("--runs all");
   });
 
-  it("keeps every run with --runs all, and the selected pages with --select alone", () => {
-    expect(report(["--runs", "all"]).ids).toHaveLength(6);
-    const selected = report(["--select", "First View"]);
+  it("keeps every run with --runs all, and the selected pages with --select alone", async () => {
+    expect((await report(["--runs", "all"])).ids).toHaveLength(6);
+    const selected = await report(["--select", "First View"]);
     expect(selected.ids).toEqual(["page_1_0_1", "page_2_0_1", "page_3_0_1"]);
     expect(selected.flow.pageAnalyses.every((a) => a.runSpread === undefined)).toBe(true);
   });
 
-  it("keeps one run with --runs N", () => {
-    const { flow, ids } = report(["--runs", "2"]);
+  it("keeps one run with --runs N", async () => {
+    const { flow, ids } = await report(["--runs", "2"]);
     expect(ids).toEqual(["page_2_0_1", "page_2_1_1"]);
     expect(flow.pages.map((p) => p.name)).toEqual(["Run 2 · First view", "Run 2 · Repeat view"]);
   });
 
-  it("ranks the runs by the metric --runs median:<metric> names", () => {
-    const { res, ids } = report(["--runs", "median:fcp"]);
+  it("ranks the runs by the metric --runs median:<metric> names", async () => {
+    const { res, ids } = await report(["--runs", "median:fcp"]);
     expect(ids).toEqual(["page_1_0_1", "page_3_1_1"]);
     expect(res.stderr).toContain("by FCP");
   });
 
-  it("takes the median of the pages --select keeps", () => {
-    expect(report(["--select", "First View", "--runs", "median"]).ids).toEqual(["page_2_0_1"]);
+  it("takes the median of the pages --select keeps", async () => {
+    expect((await report(["--select", "First View", "--runs", "median"])).ids).toEqual([
+      "page_2_0_1",
+    ]);
   });
 
-  it("exits 1 naming the runs when --runs N is not one of them", () => {
-    const res = runCli(["--har", WPT_RUNS, "--runs", "7", "--format", "json"]);
+  it("exits 1 naming the runs when --runs N is not one of them", async () => {
+    const res = await runCli(["--har", WPT_RUNS, "--runs", "7", "--format", "json"]);
     expect(res.status).toBe(1);
     expect(res.stderr).toContain("--runs 7: the HAR has runs 1, 2, 3");
   });
 
-  it("reports the run-to-run variance as a finding and in the Markdown metrics", () => {
-    const findings = runCli(["--har", WPT_RUNS, "--format", "findings"]);
+  it("reports the run-to-run variance as a finding and in the Markdown metrics", async () => {
+    const findings = await runCli(["--har", WPT_RUNS, "--format", "findings"]);
     expect(findings.status, findings.stderr).toBe(0);
     const doc = JSON.parse(findings.stdout) as { pages: { findings: { id: string }[] }[] };
     expect(doc.pages[0].findings.map((f) => f.id)).toContain("run-to-run-variance");
 
-    const md = runCli(["--har", WPT_RUNS, "--format", "markdown"]);
+    const md = await runCli(["--har", WPT_RUNS, "--format", "markdown"]);
     expect(md.stdout).toContain("| Metric | Value (min–max of 3 runs) | Rating |");
     expect(md.stdout).toContain("| LCP | 2.6 s (2.1 s–5.2 s) | needs improvement |");
   });
 
-  it("compares the median first view with the median repeat view", () => {
-    const res = runCli(["--har", WPT_RUNS, "--compare", "--format", "json"]);
+  it("compares the median first view with the median repeat view", async () => {
+    const res = await runCli(["--har", WPT_RUNS, "--compare", "--format", "json"]);
     expect(res.status, res.stderr).toBe(0);
     const { a, b } = JSON.parse(res.stdout) as { a: JsonReport["flow"]; b: JsonReport["flow"] };
     expect(a.pages[0].har.pages[0].id).toBe("page_2_0_1");
@@ -1101,11 +1107,11 @@ describe("outputTarget", () => {
 });
 
 describe("positional files (built CLI)", () => {
-  it("analyzes a HAR given without --har", () => {
+  it("analyzes a HAR given without --har", async () => {
     const dir = makeTempDir();
     const harPath = join(dir, "page.har");
     writeFileSync(harPath, readFileSync(HAR));
-    const res = runCli([harPath, "--format", "json"]);
+    const res = await runCli([harPath, "--format", "json"]);
 
     expect(res.status, res.stderr).toBe(0);
     expect(JSON.parse(res.stdout).flow.pages[0].har.entries.length).toBeGreaterThan(0);
@@ -1115,9 +1121,9 @@ describe("positional files (built CLI)", () => {
 describe("JSON output (built CLI)", () => {
   const pkgVersion = JSON.parse(readFileSync(join(CLI_ROOT, "package.json"), "utf-8")).version;
 
-  it("writes the flow, its model version and the htv version to a .json path", () => {
+  it("writes the flow, its model version and the htv version to a .json path", async () => {
     const target = join(makeTempDir(), "flow.json");
-    const res = runCli(["--page", "Home", "--har", HAR, "--trace", TRACE, "-o", target]);
+    const res = await runCli(["--page", "Home", "--har", HAR, "--trace", TRACE, "-o", target]);
 
     expect(res.status, res.stderr).toBe(0);
     expect(res.stdout).toContain(`Report generated: ${target}`);
@@ -1128,12 +1134,12 @@ describe("JSON output (built CLI)", () => {
     expect(report.flow.pages[0].har.entries.length).toBeGreaterThan(0);
   });
 
-  it("writes both sides of a comparison", () => {
+  it("writes both sides of a comparison", async () => {
     const dir = makeTempDir();
     const harPath = join(dir, "wpt.har");
     writeFileSync(harPath, JSON.stringify(wptHar()));
     const target = join(dir, "compare.json");
-    const res = runCli([
+    const res = await runCli([
       "--har",
       harPath,
       "--select",
@@ -1170,19 +1176,19 @@ describe("JSON output (built CLI)", () => {
     ]);
   });
 
-  it("prints only the JSON to stdout with --format json, notes going to stderr", () => {
+  it("prints only the JSON to stdout with --format json, notes going to stderr", async () => {
     const dir = makeTempDir();
     const harPath = join(dir, "wpt.har");
     writeFileSync(harPath, JSON.stringify(wptHar()));
-    const res = runCli(["--har", harPath, "--select", "page_1_1_1", "--format", "json"]);
+    const res = await runCli(["--har", harPath, "--select", "page_1_1_1", "--format", "json"]);
 
     expect(res.status, res.stderr).toBe(0);
     expect(JSON.parse(res.stdout).flow.pages).toHaveLength(1);
     expect(res.stderr).toContain("Note:");
   });
 
-  it("exits 1 without --output when stdout is not a terminal", () => {
-    const res = runCli(["--har", HAR]);
+  it("exits 1 without --output when stdout is not a terminal", async () => {
+    const res = await runCli(["--har", HAR]);
     expect(res.status).toBe(1);
     expect(res.stderr).toContain("The terminal report needs an interactive terminal");
   });
@@ -1191,8 +1197,8 @@ describe("JSON output (built CLI)", () => {
 describe("findings output (built CLI)", () => {
   const pkgVersion = JSON.parse(readFileSync(join(CLI_ROOT, "package.json"), "utf-8")).version;
 
-  it("prints the findings and the metrics of each page as JSON with --format findings", () => {
-    const res = runCli(["--har", HAR, "--trace", TRACE, "--format", "findings"]);
+  it("prints the findings and the metrics of each page as JSON with --format findings", async () => {
+    const res = await runCli(["--har", HAR, "--trace", TRACE, "--format", "findings"]);
 
     expect(res.status, res.stderr).toBe(0);
     const doc = JSON.parse(res.stdout);
@@ -1212,20 +1218,20 @@ describe("findings output (built CLI)", () => {
     expect(res.stdout).toContain('\n  "pages": [');
   });
 
-  it("writes the findings to a .json --output", () => {
+  it("writes the findings to a .json --output", async () => {
     const target = join(makeTempDir(), "findings.json");
-    const res = runCli(["--har", HAR, "--format", "findings", "-o", target]);
+    const res = await runCli(["--har", HAR, "--format", "findings", "-o", target]);
 
     expect(res.status, res.stderr).toBe(0);
     expect(res.stdout).toContain(`Findings written: ${target}`);
     expect(JSON.parse(readFileSync(target, "utf-8")).pages[0].findings).toBeInstanceOf(Array);
   });
 
-  it("lists both sides of a comparison, each finding naming its side", () => {
+  it("lists both sides of a comparison, each finding naming its side", async () => {
     const dir = makeTempDir();
     const harPath = join(dir, "wpt.har");
     writeFileSync(harPath, JSON.stringify(wptHar()));
-    const res = runCli([
+    const res = await runCli([
       "--har",
       harPath,
       "--select",
@@ -1256,8 +1262,8 @@ describe("findings output (built CLI)", () => {
 });
 
 describe("text exports (built CLI)", () => {
-  it("prints a Markdown report with --format markdown", () => {
-    const res = runCli(["--har", HAR, "--trace", TRACE, "--format", "markdown"]);
+  it("prints a Markdown report with --format markdown", async () => {
+    const res = await runCli(["--har", HAR, "--trace", TRACE, "--format", "markdown"]);
 
     expect(res.status, res.stderr).toBe(0);
     const lines = res.stdout.split("\n");
@@ -1266,8 +1272,8 @@ describe("text exports (built CLI)", () => {
     expect(lines).toContain("### Hosts");
   });
 
-  it("prints one CSV row per request with --format csv", () => {
-    const res = runCli(["--har", HAR, "--format", "csv"]);
+  it("prints one CSV row per request with --format csv", async () => {
+    const res = await runCli(["--har", HAR, "--format", "csv"]);
 
     expect(res.status, res.stderr).toBe(0);
     const rows = res.stdout.split("\r\n");
@@ -1276,40 +1282,40 @@ describe("text exports (built CLI)", () => {
     expect(rows.at(-1)).toBe("");
   });
 
-  it("prints a Mermaid sequence diagram with --format mermaid", () => {
-    const res = runCli(["--har", HAR, "--format", "mermaid"]);
+  it("prints a Mermaid sequence diagram with --format mermaid", async () => {
+    const res = await runCli(["--har", HAR, "--format", "mermaid"]);
 
     expect(res.status, res.stderr).toBe(0);
     expect(res.stdout).toContain("```mermaid\nsequenceDiagram");
   });
 
-  it("writes the report to a --output file of the format", () => {
+  it("writes the report to a --output file of the format", async () => {
     const dir = makeTempDir();
     const md = join(dir, "report.md");
     const csv = join(dir, "requests.csv");
 
-    expect(runCli(["--har", HAR, "--format", "markdown", "-o", md]).status).toBe(0);
-    expect(runCli(["--har", HAR, "--format", "csv", "-o", csv]).status).toBe(0);
+    expect((await runCli(["--har", HAR, "--format", "markdown", "-o", md])).status).toBe(0);
+    expect((await runCli(["--har", HAR, "--format", "csv", "-o", csv])).status).toBe(0);
 
     expect(readFileSync(md, "utf-8")).toContain("### Metrics");
     expect(readFileSync(csv, "utf-8")).toContain("page,side,url");
   });
 
-  it("picks the format from a .md or .csv --output alone", () => {
+  it("picks the format from a .md or .csv --output alone", async () => {
     const target = join(makeTempDir(), "requests.csv");
-    const res = runCli(["--har", HAR, "-o", target]);
+    const res = await runCli(["--har", HAR, "-o", target]);
 
     expect(res.status, res.stderr).toBe(0);
     expect(readFileSync(target, "utf-8")).toContain("page,side,url");
   });
 
-  it("opens a comparison with its table and marks the side in the CSV", () => {
+  it("opens a comparison with its table and marks the side in the CSV", async () => {
     const dir = makeTempDir();
     const harPath = join(dir, "wpt.har");
     writeFileSync(harPath, JSON.stringify(wptHar()));
     const args = ["--har", harPath, "--select", "page_1_0_1,page_1_1_1", "--compare"];
 
-    const md = runCli([...args, "--format", "markdown"]);
+    const md = await runCli([...args, "--format", "markdown"]);
     expect(md.status, md.stderr).toBe(0);
     const lines = md.stdout.split("\n");
     expect(lines).toContain("## Comparison");
@@ -1318,7 +1324,7 @@ describe("text exports (built CLI)", () => {
     expect(lines).toContain("2 paired · 0 added in B · 1 removed from A");
     expect(lines).toContain("| Removed from A | Type | Start | Time | Size |");
 
-    const csv = runCli([...args, "--format", "csv"]);
+    const csv = await runCli([...args, "--format", "csv"]);
     expect(csv.status, csv.stderr).toBe(0);
     const sides = new Set(
       csv.stdout
@@ -1329,8 +1335,8 @@ describe("text exports (built CLI)", () => {
     expect(sides).toEqual(new Set(["a", "b"]));
   });
 
-  it("rejects an --output of another type", () => {
-    const res = runCli(["--har", HAR, "--format", "csv", "-o", "report.md"]);
+  it("rejects an --output of another type", async () => {
+    const res = await runCli(["--har", HAR, "--format", "csv", "-o", "report.md"]);
 
     expect(res.status).toBe(1);
     expect(res.stderr).toContain("--format csv needs a .csv --output path");
@@ -1410,17 +1416,17 @@ describe("comparison reports (built CLI)", () => {
     };
   }
 
-  it("embeds no second flow without a comparison flag", () => {
+  it("embeds no second flow without a comparison flag", async () => {
     const out = join(makeTempDir(), "out");
-    expect(runCli(["--har", HAR, "--output", out]).status).toBe(0);
+    expect((await runCli(["--har", HAR, "--output", out])).status).toBe(0);
     expect(readReport(out).b).toBeNull();
   });
 
-  it("--compare turns a flow of exactly two pages into A and B", () => {
+  it("--compare turns a flow of exactly two pages into A and B", async () => {
     const { dir, harPath } = writeWptHar();
     const out = join(dir, "report");
 
-    const res = runCli([
+    const res = await runCli([
       "--har",
       harPath,
       "--select",
@@ -1437,22 +1443,22 @@ describe("comparison reports (built CLI)", () => {
     expect(b?.steps.every((s) => s.kind !== "transition")).toBe(true);
   });
 
-  it("--compare exits 1 unless the flow has exactly two pages", () => {
+  it("--compare exits 1 unless the flow has exactly two pages", async () => {
     const { dir, harPath } = writeWptHar();
     const out = join(dir, "report");
 
-    const res = runCli(["--har", harPath, "--runs", "all", "--compare", "--output", out]);
+    const res = await runCli(["--har", harPath, "--runs", "all", "--compare", "--output", out]);
 
     expect(res.status).toBe(1);
     expect(res.stderr).toContain("--compare needs exactly two pages; got 3");
     expect(existsSync(out)).toBe(false);
   });
 
-  it("--compare-with builds the second flow from another HAR, its trace and selection", () => {
+  it("--compare-with builds the second flow from another HAR, its trace and selection", async () => {
     const { dir, harPath } = writeWptHar();
     const out = join(dir, "report");
 
-    const res = runCli([
+    const res = await runCli([
       "--page",
       "Live",
       "--har",
@@ -1477,19 +1483,19 @@ describe("comparison reports (built CLI)", () => {
     expect(b?.steps.map((s) => s.kind)).toContain("lcp");
   });
 
-  it("--compare-with names a single-page HAR after its file", () => {
+  it("--compare-with names a single-page HAR after its file", async () => {
     const dir = makeTempDir();
     const other = join(dir, "warm-cache.har");
     writeFileSync(other, readFileSync(HAR));
     const out = join(dir, "report");
 
-    expect(runCli(["--har", HAR, "--compare-with", other, "--output", out]).status).toBe(0);
+    expect((await runCli(["--har", HAR, "--compare-with", other, "--output", out])).status).toBe(0);
     expect(readReport(out).b?.pages.map((p) => p.name)).toEqual(["warm-cache"]);
   });
 
-  it("--compare-with exits 1 when a side has several pages", () => {
+  it("--compare-with exits 1 when a side has several pages", async () => {
     const { dir, harPath } = writeWptHar();
-    const res = runCli(["--har", HAR, "--compare-with", harPath, "--output", join(dir, "r")]);
+    const res = await runCli(["--har", HAR, "--compare-with", harPath, "--output", join(dir, "r")]);
 
     expect(res.status).toBe(1);
     expect(res.stderr).toContain("--compare-with needs one page on each side; B has 3");
@@ -1540,8 +1546,8 @@ describe("budgets and --fail-on: arguments", () => {
 });
 
 describe("budgets and --fail-on (built CLI)", () => {
-  it("exits 0 and prints the check result to stdout when every budget passes", () => {
-    const res = runCli([
+  it("exits 0 and prints the check result to stdout when every budget passes", async () => {
+    const res = await runCli([
       "--har",
       HAR,
       "--trace",
@@ -1556,9 +1562,9 @@ describe("budgets and --fail-on (built CLI)", () => {
     expect(res.stdout).toContain("All checks passed.");
   });
 
-  it("exits 2 when a budget fails, still writing the report", () => {
+  it("exits 2 when a budget fails, still writing the report", async () => {
     const target = join(makeTempDir(), "report.html");
-    const res = runCli(["--har", HAR, "--budget", "requests=1", "-o", target]);
+    const res = await runCli(["--har", HAR, "--budget", "requests=1", "-o", target]);
 
     expect(res.status, res.stderr).toBe(2);
     expect(existsSync(target)).toBe(true);
@@ -1567,51 +1573,51 @@ describe("budgets and --fail-on (built CLI)", () => {
     expect(res.stderr).toContain("Checks failed: 1 of 1 budgets failed.");
   });
 
-  it("exits 1 listing the valid metrics for an unknown --budget metric", () => {
-    const res = runCli(["--har", HAR, "--budget", "speed=100"]);
+  it("exits 1 listing the valid metrics for an unknown --budget metric", async () => {
+    const res = await runCli(["--har", HAR, "--budget", "speed=100"]);
 
     expect(res.status).toBe(1);
     expect(res.stderr).toContain('Unknown --budget metric "speed"');
     expect(res.stderr).toContain("ttfb, server-wait, fcp, lcp");
   });
 
-  it("keeps stdout pure JSON with --format json, the check going to stderr", () => {
-    const res = runCli(["--har", HAR, "--format", "json", "--budget", "requests=1"]);
+  it("keeps stdout pure JSON with --format json, the check going to stderr", async () => {
+    const res = await runCli(["--har", HAR, "--format", "json", "--budget", "requests=1"]);
 
     expect(res.status).toBe(2);
     expect(JSON.parse(res.stdout).kind).toBe("flow");
     expect(res.stderr).toContain("Budgets:");
   });
 
-  it("passes a metric the recording lacks, unless --budget-strict", () => {
-    const lenient = runCli(["--har", HAR, "--budget", "lcp=2500"]);
+  it("passes a metric the recording lacks, unless --budget-strict", async () => {
+    const lenient = await runCli(["--har", HAR, "--budget", "lcp=2500"]);
     expect(lenient.status, lenient.stderr).toBe(0);
     expect(lenient.stdout).toMatch(/pass\s+Page 1\s+lcp\s+n\/a/);
 
-    const strict = runCli(["--har", HAR, "--budget", "lcp=2500", "--budget-strict"]);
+    const strict = await runCli(["--har", HAR, "--budget", "lcp=2500", "--budget-strict"]);
     expect(strict.status).toBe(2);
     expect(strict.stdout).toMatch(/FAIL\s+Page 1\s+lcp\s+n\/a/);
   });
 
-  it("exits 2 with --fail-on when a recommendation reaches the severity, 0 otherwise", () => {
+  it("exits 2 with --fail-on when a recommendation reaches the severity, 0 otherwise", async () => {
     const dir = makeTempDir();
     const harPath = join(dir, "firefox.har");
     writeFileSync(harPath, JSON.stringify(firefoxHar()));
 
-    const warning = runCli([harPath, "--fail-on", "warning"]);
+    const warning = await runCli([harPath, "--fail-on", "warning"]);
     expect(warning.status, warning.stderr).toBe(2);
     expect(warning.stdout).toMatch(/FAIL\s+Page 1\s+warning\s+cache: /);
 
-    const critical = runCli([harPath, "--fail-on", "critical"]);
+    const critical = await runCli([harPath, "--fail-on", "critical"]);
     expect(critical.status, critical.stderr).toBe(0);
     expect(critical.stdout).toContain("no critical findings");
   });
 
-  it("checks both sides of a comparison", () => {
+  it("checks both sides of a comparison", async () => {
     const dir = makeTempDir();
     const harPath = join(dir, "wpt.har");
     writeFileSync(harPath, JSON.stringify(wptHar()));
-    const res = runCli([
+    const res = await runCli([
       "--har",
       harPath,
       "--select",
@@ -1626,8 +1632,8 @@ describe("budgets and --fail-on (built CLI)", () => {
     expect(res.stdout).toContain("B: Run 1 · Repeat view");
   });
 
-  it("leaves the exit code and output alone without --budget or --fail-on", () => {
-    const res = runCli(["--har", HAR, "--format", "json"]);
+  it("leaves the exit code and output alone without --budget or --fail-on", async () => {
+    const res = await runCli(["--har", HAR, "--format", "json"]);
     expect(res.status, res.stderr).toBe(0);
     expect(res.stderr).not.toContain("Budgets:");
   });
