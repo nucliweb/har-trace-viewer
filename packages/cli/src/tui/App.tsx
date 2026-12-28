@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Box, Text, useApp, useInput, useWindowSize } from "ink";
-import type { Key } from "ink";
 import {
   buildWaterfall,
   collectFindings,
@@ -14,6 +13,8 @@ import {
 } from "@htv/core";
 import type { Flow, ResourceSort, Waterfall, WaterfallAxis, WaterfallParty } from "@htv/core";
 import { findingsRegion, hasHiddenEvidence } from "./findings-view.js";
+import { SIDED_TABS, TABS, findBinding, hintsOf, isText, keyName } from "./keys.js";
+import type { BindingId, KeyContext, TabName } from "./keys.js";
 import { helpRegion } from "./help-view.js";
 import { requestRegion } from "./request-view.js";
 import { SORT_CYCLE, nextSort, resourcesList } from "./resources-view.js";
@@ -49,17 +50,8 @@ interface Props {
 // The columns each tab of the header covers, as [first, last], from 1 at the left edge.
 type TabColumns = [number, number][];
 
-const TABS = [
-  "Findings",
-  "Waterfall",
-  "Resources",
-  "Overview",
-  "Steps",
-  "Hosts",
-  "Cache & network",
-] as const;
 // Shorter tab labels for a terminal where the pages of a flow would not fit beside the tabs.
-const SHORT_TABS: Partial<Record<(typeof TABS)[number], string>> = { "Cache & network": "Cache" };
+const SHORT_TABS: Partial<Record<TabName, string>> = { "Cache & network": "Cache" };
 type Side = "a" | "b";
 // The party filter of the waterfall, cycled with f.
 const PARTIES: (WaterfallParty | null)[] = [null, "first", "third"];
@@ -255,8 +247,7 @@ export function TuiApp({ flow, compare, version, rows, columns, mouse }: Props) 
   );
   const pageFindings = compare ? findings[side] : findings.a.filter((f) => f.page.index === page);
   // The tabs that show one side of a comparison at a time, picked with a/b.
-  const sided = (tabName: string) =>
-    ["Findings", "Waterfall", "Resources", "Cache & network"].includes(tabName);
+  const sided = (tabName: TabName) => SIDED_TABS.includes(tabName);
   const stepCount = comparison ? comparison.pairs.length : flow.steps.length;
   const pageCount = flow.pages.length;
   const width = Math.max(MIN_COLUMNS, size.columns);
@@ -406,15 +397,14 @@ export function TuiApp({ flow, compare, version, rows, columns, mouse }: Props) 
   const clamped = Math.min(scroll, maxScroll);
   const offset = onList && cursorIndex >= 0 ? follow(cursorIndex, clamped) : clamped;
   const scrollTo = (value: number) => setScroll(Math.min(maxScroll, Math.max(0, value)));
-  const scrollKeys = (input: string, key: Key) => {
-    if (key.downArrow) scrollTo(offset + 1);
-    else if (key.upArrow) scrollTo(offset - 1);
-    else if (key.pageDown || input === " ") scrollTo(offset + rowsViewport);
-    else if (key.pageUp) scrollTo(offset - rowsViewport);
-    else if (key.home) scrollTo(0);
-    else if (key.end) scrollTo(maxScroll);
-    else return false;
-    return true;
+  // The keys of the scroll bindings, by name.
+  const scrollKeys = (name: string) => {
+    if (name === "down") scrollTo(offset + 1);
+    else if (name === "up") scrollTo(offset - 1);
+    else if (name === "pageDown" || name === "space") scrollTo(offset + rowsViewport);
+    else if (name === "pageUp") scrollTo(offset - rowsViewport);
+    else if (name === "home") scrollTo(0);
+    else if (name === "end") scrollTo(maxScroll);
   };
   // Moves the cursor to the row at `target` and the view by `scrollBy` lines, as far as the
   // cursor stays in view; on the last row the view shows the end of the list.
@@ -427,15 +417,14 @@ export function TuiApp({ flow, compare, version, rows, columns, mouse }: Props) 
     const from = Math.min(maxScroll, Math.max(0, offset + scrollBy));
     setScroll(index === rowCount - 1 ? maxScroll : follow(index, from));
   };
-  const cursorKeys = (input: string, key: Key) => {
-    if (key.downArrow) moveCursor(cursorIndex + 1);
-    else if (key.upArrow) moveCursor(cursorIndex - 1);
-    else if (key.pageDown || input === " ") moveCursor(cursorIndex + rowsViewport, rowsViewport);
-    else if (key.pageUp) moveCursor(cursorIndex - rowsViewport, -rowsViewport);
-    else if (key.home) moveCursor(0);
-    else if (key.end) moveCursor(rowCount - 1);
-    else return false;
-    return true;
+  const cursorKeys = (name: string) => {
+    if (name === "down") moveCursor(cursorIndex + 1);
+    else if (name === "up") moveCursor(cursorIndex - 1);
+    else if (name === "pageDown" || name === "space") {
+      moveCursor(cursorIndex + rowsViewport, rowsViewport);
+    } else if (name === "pageUp") moveCursor(cursorIndex - rowsViewport, -rowsViewport);
+    else if (name === "home") moveCursor(0);
+    else if (name === "end") moveCursor(rowCount - 1);
   };
   const showTab = (index: number) => {
     setTab((index + TABS.length) % TABS.length);
@@ -472,92 +461,105 @@ export function TuiApp({ flow, compare, version, rows, columns, mouse }: Props) 
     );
   };
 
-  const editSearch = (input: string, key: Key) => {
-    if (key.escape) {
+  const openHelp = () => {
+    setHelp(true);
+    setScroll(0);
+  };
+  const closeHelp = () => {
+    setHelp(false);
+    setScroll(0);
+  };
+  const mode = help ? "help" : showDetail ? "detail" : searching ? "filter" : "main";
+  const keyContext: KeyContext = {
+    mode,
+    current,
+    listing,
+    compare: compare !== undefined,
+    multiPage: !compare && pageCount > 1,
+    hasRow: cursorRow !== null,
+    filtered: search !== "",
+    hasMouse: mouse !== undefined,
+    narrow,
+    scrollable: maxScroll > 0,
+    moreEvidence: current === "Findings" && hasHiddenEvidence(pageFindings),
+    expanded,
+    wideTable: maxColumnOffset > 0,
+  };
+  // What each binding of the table does, given the name of the key and what was typed. The
+  // filter keys end with a scroll to the top, as every change of the filter does.
+  const actions: Record<BindingId, (name: string, input: string) => void> = {
+    tabs: (name) =>
+      showTab(name === "tab" ? tab + 1 : name === "shift+tab" ? tab - 1 : Number(name) - 1),
+    "step-walk": (name) => moveStep(name === "right" ? 1 : -1),
+    "page-walk": (name) => movePage(name === "right" ? 1 : -1),
+    pages: (name) => movePage(name === "p" ? 1 : -1),
+    scroll: scrollKeys,
+    cursor: cursorKeys,
+    "detail-open": openDetail,
+    "request-step": (name) => stepRequest(name === "n" ? 1 : -1),
+    side: (name) => {
+      setSide(name as Side);
+      setCursor(FIRST_ROW);
+      setScroll(0);
+    },
+    "filter-open": () => {
+      setSearching(true);
+      setScroll(0);
+    },
+    party: () => {
+      setParty(nextParty);
+      setScroll(0);
+    },
+    axis: () => setAxis((a) => (a === "end" ? "load" : "end")),
+    sort: () => {
+      setSort(nextSort);
+      setScroll(0);
+    },
+    "sort-reverse": () => {
+      setSort((s) => ({ ...s, direction: s.direction === "asc" ? "desc" : "asc" }));
+      setScroll(0);
+    },
+    evidence: () => setExpanded((e) => !e),
+    columns: (name) => moveColumns(name === ">" ? 1 : -1),
+    mouse: () => {
+      mouse?.setEnabled(!mouseOn);
+      setMouseOn(!mouseOn);
+    },
+    "help-open": openHelp,
+    quit: () => exit(),
+    "quit-ctrl-c": () => exit(),
+    "filter-clear-kept": () => {
+      setSearch("");
+      setScroll(0);
+    },
+    "detail-close": closeDetail,
+    "detail-help": openHelp,
+    "detail-scroll": scrollKeys,
+    "help-close": closeHelp,
+    "help-scroll": scrollKeys,
+    "filter-clear": () => {
       setSearch("");
       setSearching(false);
-    } else if (key.return) setSearching(false);
-    else if (key.backspace || key.delete) setSearch((q) => q.slice(0, -1));
-    else if (input && !key.ctrl && !key.meta) setSearch((q) => q + input);
-    setScroll(0);
+      setScroll(0);
+    },
+    "filter-keep": () => {
+      setSearching(false);
+      setScroll(0);
+    },
+    "filter-erase": () => {
+      setSearch((q) => q.slice(0, -1));
+      setScroll(0);
+    },
+    "filter-type": (_name, input) => {
+      setSearch((q) => q + input);
+      setScroll(0);
+    },
   };
 
   useInput((input, key) => {
-    if (key.ctrl && input === "c") {
-      exit();
-      return;
-    }
-    if (help) {
-      if (input === "?" || input === "q" || key.escape) {
-        setHelp(false);
-        setScroll(0);
-      } else scrollKeys(input, key);
-      return;
-    }
-    // The details close like the help: with Esc or q, and with the Enter that opened them.
-    if (showDetail) {
-      if (key.escape || key.return || input === "q") closeDetail();
-      else if (input === "n" || input === "N") stepRequest(input === "n" ? 1 : -1);
-      else if (input === "?") {
-        setHelp(true);
-        setScroll(0);
-      } else scrollKeys(input, key);
-      return;
-    }
-    if (searching) {
-      editSearch(input, key);
-      return;
-    }
-    if (listing && key.escape && search) {
-      setSearch("");
-      setScroll(0);
-      return;
-    }
-    // Esc is not a quit key: an escape sequence split across reads arrives as a bare Esc.
-    if (input === "q") {
-      exit();
-      return;
-    }
-    const digit = Number(input);
-    if (digit >= 1 && digit <= TABS.length) showTab(digit - 1);
-    else if (key.tab) showTab(tab + (key.shift ? -1 : 1));
-    else if (key.rightArrow || key.leftArrow) {
-      const delta = key.rightArrow ? 1 : -1;
-      if (current === "Steps") moveStep(delta);
-      else if (!compare && pageCount > 1) movePage(delta);
-    } else if (listing ? cursorKeys(input, key) : scrollKeys(input, key)) return;
-    else if (key.return && listing && cursorRow) openDetail();
-    else if (input === "?") {
-      setHelp(true);
-      setScroll(0);
-    } else if (input === "/" && listing) {
-      setSearching(true);
-      setScroll(0);
-    } else if (input === "f" && listing) {
-      setParty(nextParty);
-      setScroll(0);
-    } else if (input === "z" && current === "Waterfall") {
-      setAxis((a) => (a === "end" ? "load" : "end"));
-    } else if (input === "s" && current === "Resources") {
-      setSort(nextSort);
-      setScroll(0);
-    } else if (input === "S" && current === "Resources") {
-      setSort((s) => ({ ...s, direction: s.direction === "asc" ? "desc" : "asc" }));
-      setScroll(0);
-    } else if (input === "e" && current === "Findings") {
-      setExpanded((e) => !e);
-    } else if ((input === "<" || input === ">") && current === "Hosts") {
-      moveColumns(input === ">" ? 1 : -1);
-    } else if (input === "m" && mouse) {
-      mouse.setEnabled(!mouseOn);
-      setMouseOn(!mouseOn);
-    } else if ((input === "p" || input === "P") && !compare && pageCount > 1) {
-      movePage(input === "p" ? 1 : -1);
-    } else if ((input === "a" || input === "b") && compare) {
-      setSide(input);
-      setCursor(FIRST_ROW);
-      setScroll(0);
-    }
+    const name = keyName(input, key);
+    const binding = findBinding(keyContext, name, isText(input, key));
+    if (binding) actions[binding.id as BindingId](name, input);
   });
 
   const context = compare
@@ -617,47 +619,7 @@ export function TuiApp({ flow, compare, version, rows, columns, mouse }: Props) 
     ...region.at(pinned + offset, pinned + offset + rowsViewport),
   ];
 
-  const scrollHint =
-    maxScroll > 0 ? (narrow ? "↑/↓ scroll" : "↑/↓ PgUp/PgDn Home/End scroll") : null;
-  // On a narrow terminal the keys of the list stay in the line above it, and a kept filter
-  // names the key that clears it instead of the one that opens it.
-  const listKeys = searching
-    ? ["type to filter", "Enter keep", "Esc clear"]
-    : narrow
-      ? ["↑/↓ move", "Enter open", search ? "Esc clear filter" : "/ filter"]
-      : [
-          "↑/↓ move",
-          "Enter details",
-          "/ filter",
-          ...(current === "Waterfall" ? ["f party", "z axis"] : ["f party", "s sort", "S reverse"]),
-          search ? "Esc clear filter" : null,
-        ];
-  const parts: (string | null)[] = help
-    ? [narrow ? "↑/↓ scroll" : "↑/↓ PgUp/PgDn Home/End scroll", "? q Esc close help"]
-    : showDetail
-      ? [
-          scrollHint,
-          narrow ? "n/N request" : "n/N next/previous request",
-          narrow ? "Esc back" : "Esc/Enter/q back",
-          "? help",
-        ]
-      : searching
-        ? listKeys
-        : [
-            `1-${TABS.length}/Tab tabs`,
-            current === "Steps" ? "←/→ step" : pages ? "←/→ page" : null,
-            listing ? null : scrollHint,
-            compare && sided(current) ? "a/b side" : null,
-            ...(listing ? listKeys : []),
-            current === "Findings" && hasHiddenEvidence(pageFindings)
-              ? narrow
-                ? "e evidence"
-                : `e ${expanded ? "less" : "all"} evidence`
-              : null,
-            maxColumnOffset > 0 ? "< > columns" : null,
-            "? help",
-            "q quit",
-          ];
+  const shown = hintsOf(keyContext);
   const shownRows = Math.min(rowsViewport, Math.max(0, scrolledLength - offset));
   const position =
     onList && rowCount > 0
@@ -665,7 +627,6 @@ export function TuiApp({ flow, compare, version, rows, columns, mouse }: Props) 
       : maxScroll > 0
         ? `${offset + 1}-${offset + shownRows}/${scrolledLength} `
         : "";
-  const shown = parts.filter(Boolean);
   // Narrow terminals, and keys too many for the wide separator, get a tighter one, so that the
   // help fits beside the position.
   const wide = shown.join("  ·  ");
