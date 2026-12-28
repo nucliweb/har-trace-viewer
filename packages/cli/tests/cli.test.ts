@@ -1259,6 +1259,14 @@ describe("findings output (built CLI)", () => {
       "https://json-schema.org/draft/2020-12/schema"
     );
   });
+
+  it("ships the JSON schema of the flow that --format json prints", () => {
+    const shipped = join(CLI_ROOT, "dist", "flow.schema.json");
+    expect(existsSync(shipped)).toBe(true);
+    expect(JSON.parse(readFileSync(shipped, "utf-8")).$schema).toBe(
+      "https://json-schema.org/draft/2020-12/schema"
+    );
+  });
 });
 
 describe("text exports (built CLI)", () => {

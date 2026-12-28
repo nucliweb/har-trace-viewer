@@ -19,7 +19,10 @@ import type {
   PageFlow,
 } from "../types.js";
 
-// Bump when the Flow shape changes in a way readers must detect.
+// Bump when the Flow shape changes in a way readers must detect, and add the step from the
+// previous version to FLOW_MIGRATIONS (flow-migrations.ts), which reads versions from
+// MIN_FLOW_VERSION on. The history:
+// 0: no version field; one topology and cache report for the whole flow. No flow was version 1.
 // 2: per-page topology and cache report (Flow.pageAnalyses, DiagramStep.pageIndex).
 // 3: steps reference page entries by index (DiagramStep.resourceRefs, cacheResourceRefs)
 //    instead of carrying copies (resources, cacheResources).
@@ -27,7 +30,9 @@ import type {
 //    a page with several clusters has one `third-parties:<id>` node per cluster.
 // 5: steps carry their kind (DiagramStep.kind).
 // 6: cache reports count inferred and revalidated browser-cache hits (CacheReport.browser
-//    inferred, revalidated); WebPageTest repeat views carry ParsedHar.inferredCacheHits.
+//    inferred, revalidated); WebPageTest repeat views carry ParsedHar.inferredCacheHits. The
+//    first released version (v0.1.0 to v0.2.0): the per-page reports and the request details
+//    they read were added while it lasted, so version-6 flows come in several shapes.
 // 7: steps reference the inferred browser-cache hits of their group (DiagramStep
 //    inferredCacheRefs), which light the hop to the browser cache like the HAR's own hits;
 //    a hit whose store the HAR does not record reads fromCache "unknown" (CacheReport.browser
@@ -38,8 +43,6 @@ import type {
 //    (URLs, titles, initiators, Server-Timing descriptions, trace node names): older flows are
 //    masked as they are read.
 export const FLOW_VERSION = 9;
-// The first version whose recordings were masked as they were read.
-export const MASKED_FLOW_VERSION = 9;
 
 export const CLIENT_REGIONS: readonly ClientRegion[] = ["default", "cn"];
 

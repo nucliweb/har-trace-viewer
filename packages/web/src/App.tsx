@@ -1,5 +1,4 @@
 import { Suspense, startTransition, useEffect, useMemo, useState } from "react";
-import { normalizeFlow } from "@htv/core";
 import type { Flow, FlowOptions, PageFlow } from "@htv/core";
 import { CompareView, DIALOGS, DiagramView, HelpModal, SettingsModal } from "./components/lazy.js";
 import { ViewErrorBoundary } from "./components/ViewErrorBoundary.js";
@@ -15,15 +14,8 @@ import { useLocale } from "./i18n/useLocale.js";
 import { toggleFullscreen } from "./lib/keyboard.js";
 import { generateInWorker } from "./lib/parse-client.js";
 import { preloadWhenIdle } from "./lib/preloadable.js";
+import { readEmbeddedFlows, readStoredFlow } from "./lib/stored-flow.js";
 import styles from "./App.module.css";
-
-declare global {
-  interface Window {
-    __HTV_FLOW__?: Flow;
-    /** Second flow of a comparison report: __HTV_FLOW__ is A, this is B. */
-    __HTV_COMPARE__?: Flow;
-  }
-}
 
 type Side = "a" | "b";
 const NONE_DISMISSED: ReadonlySet<Side> = new Set();
@@ -32,12 +24,12 @@ const SIDE_LABEL = { a: "A", b: "B" } as const;
 export function App() {
   // Reports embed the flow without the raw pages, so it cannot be regenerated.
   const embedded = window.__HTV_FLOW__;
-  const [flow, setFlow] = useState<Flow | null>(() => (embedded ? normalizeFlow(embedded) : null));
+  const [stored] = useState(readEmbeddedFlows);
+  const [flow, setFlow] = useState<Flow | null>(stored.flow);
   // B of a comparison, drawn below `flow`; null for a single flow.
-  const [compare, setCompare] = useState<Flow | null>(() => {
-    const embeddedCompare = embedded ? window.__HTV_COMPARE__ : undefined;
-    return embeddedCompare ? normalizeFlow(embeddedCompare) : null;
-  });
+  const [compare, setCompare] = useState<Flow | null>(stored.compare);
+  // Why a stored flow could not be read (a version this one does not read): shown instead.
+  const [flowError, setFlowError] = useState<Error | null>(stored.error);
   const [pages, setPages] = useState<PageFlow[] | null>(null);
   const [comparePages, setComparePages] = useState<PageFlow[] | null>(null);
   // The sides whose region notice was dismissed: "a" is the flow, "b" the comparison's B.
@@ -110,10 +102,12 @@ export function App() {
 
   const handleLoadFlow = (loaded: Flow) => {
     generation.cancel();
+    const read = readStoredFlow(loaded);
     // A transition: the builder stays on screen until the diagram view has loaded.
     startTransition(() => {
       setPages(null);
-      setFlow(normalizeFlow(loaded));
+      setFlow(read.flow);
+      setFlowError(read.error);
       setComparePages(null);
       setCompare(null);
       setDismissed(NONE_DISMISSED);
@@ -154,6 +148,7 @@ export function App() {
     setCompare(null);
     setComparePages(null);
     setGenerateError(null);
+    setFlowError(null);
   };
   const handleReset = () => {
     handleHome();
@@ -214,7 +209,13 @@ export function App() {
 
         <main className={styles.main}>
           <Suspense fallback={null}>
-            {flow ? (
+            {flowError ? (
+              <div className={styles.flowArea}>
+                <ViewErrorBoundary error={flowError} onReset={handleHome}>
+                  {null}
+                </ViewErrorBoundary>
+              </div>
+            ) : flow ? (
               <div className={styles.flowLayout}>
                 {regionNotices.map(({ side, suggestion, applied, onSwitch, busy }) => (
                   <RegionNotice

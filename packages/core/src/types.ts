@@ -1,3 +1,8 @@
+// Flows are read from version 7 on (MIN_FLOW_VERSION, see normalizeFlow). A field said below to
+// be absent in flows parsed or generated before it was kept is present in every flow htv reads:
+// those fields predate version 7. Only the fields that name a later version can be missing from
+// an upgraded flow.
+
 // ── HAR types ────────────────────────────────────────────────────────────────
 
 export interface HarTiming {
@@ -67,10 +72,10 @@ export interface HarEntry {
   // Who requested the resource, from Chrome's _initiator. Absent when the HAR has none, and in
   // flows parsed before it was kept.
   initiator?: HarInitiator;
-  // Every request and response header (see HeaderLists). Absent in flows before version 8.
+  // Every request and response header (see HeaderLists). Absent in flows upgraded from version 7.
   headers?: HeaderLists;
   // The response body's bytes on the wire, compressed (HAR response.bodySize). Absent when the
-  // HAR does not give it, for a browser-cache hit, and in flows before version 8.
+  // HAR does not give it, for a browser-cache hit, and in flows upgraded from version 7.
   encodedBodySize?: number;
 }
 
@@ -426,8 +431,7 @@ export interface PageAnalysis {
   nodes: DiagramNode[];
   paths: DiagramPath[];
   cacheReport: CacheReport;
-  // Biggest first, at most four. Empty without third-party network requests, and for
-  // flows older than version 4, whose topology keeps a single third-parties node.
+  // Biggest first, at most four. Empty without third-party network requests.
   thirdPartyClusters: ThirdPartyCluster[];
   // Duplicate requests, redirects, failed responses and mixed content. Absent in flows
   // generated before it existed.
@@ -483,8 +487,8 @@ export interface MetricSpread {
 export type RunSpread = Partial<Record<RunMetric, MetricSpread>>;
 
 export interface Flow {
-  // Data-model version. Flows embedded before versioning existed have none and
-  // are read as version 0 (see normalizeFlow).
+  // Data-model version (FLOW_VERSION). normalizeFlow upgrades a stored flow from
+  // MIN_FLOW_VERSION on and rejects any other; one without a version reads as version 0.
   version: number;
   clientRegion: ClientRegion;
   hints: FlowHints;
@@ -492,9 +496,8 @@ export interface Flow {
   // One entry per page, in the same order as `pages`.
   pageAnalyses: PageAnalysis[];
   steps: DiagramStep[];
-  // The single topology and cache report of flows without pageAnalyses (version ≤ 1), which
-  // normalizeFlow copies to every page. Flows that carry pageAnalyses may still have the
-  // first page's copy here; nothing reads it.
+  // The single topology and cache report of the flows of version 0, before pageAnalyses. No
+  // flow htv reads carries them; the Mermaid export still falls back to `nodes`.
   nodes?: DiagramNode[];
   paths?: DiagramPath[];
   cacheReport?: CacheReport;
@@ -645,11 +648,11 @@ export interface CacheReport {
     total: number; // resources the page used: network requests and cache hits, document aside
     fromDisk: number;
     fromMemory: number;
-    // Hits whose store the HAR does not record (Playwright); absent before flow version 7.
+    // Hits whose store the HAR does not record (Playwright).
     fromUnknownStore?: number;
-    // WebPageTest repeat-view hits inferred from the first view; absent before flow version 6.
+    // WebPageTest repeat-view hits inferred from the first view.
     inferred?: number;
-    // 304 responses: cached copies the browser had to confirm; absent before flow version 6.
+    // 304 responses: cached copies the browser had to confirm.
     revalidated?: number;
     hitRatio: number;
   };

@@ -190,7 +190,7 @@ describe("the flow version", () => {
 
     const read = normalizeFlow(old);
 
-    expect(read.version).toBe(7);
+    expect(read.version).toBe(FLOW_VERSION);
     expect(read.pages[0].har.entries[0].headers).toBeUndefined();
     expect(read.pages[0].har.entries[0].responseHeaders).toEqual(
       flow.pages[0].har.entries[0].responseHeaders

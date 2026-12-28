@@ -4,7 +4,7 @@ import { join } from "path";
 import { fileURLToPath } from "url";
 import { parseHarJson } from "../src/parsers/har-parser.js";
 import { parseTraceJson } from "../src/parsers/trace-parser.js";
-import { generateFlow, normalizeFlow } from "../src/steps/step-generator.js";
+import { generateFlow } from "../src/steps/step-generator.js";
 import {
   COMPARED_METRICS,
   compareFlows,
@@ -600,10 +600,9 @@ describe("compareStepMetrics — raw values", () => {
     ]);
   });
 
-  it("reads the display values of a stored flow without raw values", () => {
-    const stored = JSON.parse(readFileSync(join(dir, "flow-v2.fixture.json"), "utf8")) as Flow;
-    const flow = normalizeFlow(stored);
-    const [ttfbA, ttfbB] = flow.steps.filter((s) => s.kind === "ttfb");
+  it("reads the display values of metrics without raw values", () => {
+    const ttfbA = step([{ label: "TTFB", value: "49ms" }]);
+    const ttfbB = step([{ label: "TTFB", value: "50ms" }]);
 
     expect(compareStepMetrics(ttfbA, ttfbB)).toEqual([
       { label: "TTFB", a: "49ms", b: "50ms", delta: 1, unit: "ms", rating: "worse" },

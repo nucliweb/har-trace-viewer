@@ -1,180 +1,86 @@
-import { isClientRegion, MASKED_FLOW_VERSION } from "./flow.js";
-import { TRANSITION_TITLE_PREFIX } from "./page-steps.js";
+import { FLOW_VERSION } from "./flow.js";
 import { maskSecrets } from "../analysis/secret-rules.js";
-import type { DiagramStep, Flow, HarEntry, PageFlow, StepKind } from "../types.js";
+import type { Flow } from "../types.js";
 
-// Readers of embedded flows bring every older shape up to the current one here. Each
-// migration names the version whose shape it reads; see FLOW_VERSION for the history.
-
-const KIND_BY_TITLE: Record<string, StepKind> = {
-  "DNS + initial connection": "connection",
-  "Connection reused": "connection",
-  "First request in flight": "request",
-  "TTFB — First byte received": "ttfb",
-  "Critical resources loading": "critical",
-  "Secondary resources": "secondary",
-  "Third-party requests": "third-party",
-  "First Contentful Paint": "fcp",
-  "Largest Contentful Paint": "lcp",
-  "Page loaded": "loaded",
-};
-
-const KIND_BY_BADGE: Record<NonNullable<DiagramStep["badge"]>["type"], StepKind> = {
-  ttfb: "ttfb",
-  fcp: "fcp",
-  lcp: "lcp",
-  onload: "loaded",
-};
+// Readers of a stored flow (a report's embedded flow, the JSON `--format json` writes) bring it
+// up to the current shape here, one version at a time. See FLOW_VERSION for the history.
 
 /**
- * The kind of a step generated before steps carried one (version ≤ 4), read from the titles
- * those versions used. An unknown title falls back to its badge, else to a resource group.
+ * The oldest flow version this version reads. Version 7 is the first whose flows all carry every
+ * per-page report and the request details they rest on (method, protocol, initiator,
+ * Server-Timing, raw metric values); version 6 flows were written in three shapes under one
+ * number, and versions 0 to 5 never shipped in a release. An older flow is rejected: regenerating
+ * it from its HAR is the only way to a correct current flow.
  */
-export function stepKindFromTitle(
-  title: string,
-  badge?: NonNullable<DiagramStep["badge"]>["type"]
-): StepKind {
-  if (title.startsWith(TRANSITION_TITLE_PREFIX)) return "transition";
-  return KIND_BY_TITLE[title] ?? (badge ? KIND_BY_BADGE[badge] : "secondary");
-}
+export const MIN_FLOW_VERSION = 7;
 
-function withDerivedKind(steps: DiagramStep[]): DiagramStep[] {
-  return steps.map((step) =>
-    step.kind ? step : { ...step, kind: stepKindFromTitle(step.title, step.badge?.type) }
-  );
-}
-
-// Version ≤ 1 steps carry no pageIndex: every transition step starts a new page.
-function withDerivedPageIndex(steps: DiagramStep[]): DiagramStep[] {
-  let pageIndex = 0;
-  return steps.map((step) => {
-    if (step.title.startsWith(TRANSITION_TITLE_PREFIX)) pageIndex++;
-    return { ...step, pageIndex };
-  });
-}
-
-// Version ≤ 2 step shape: copies of the entries instead of references.
-interface InlineResourceStep extends DiagramStep {
-  resources?: HarEntry[];
-  cacheResources?: HarEntry[];
-}
-
-function hasInlineResources(step: InlineResourceStep): boolean {
-  return step.resources !== undefined || step.cacheResources !== undefined;
-}
-
-// After JSON, a copy is matched to its page entry by url + startTime. Repeated
-// pairs map to distinct entries in order; a copy with no entry is appended.
-class EntryMatcher {
-  private readonly byKey = new Map<string, number[]>();
-  private readonly used = new Set<number>();
-  readonly entries: HarEntry[];
-
-  constructor(entries: HarEntry[]) {
-    this.entries = [...entries];
-    this.entries.forEach((entry, index) => this.index(entry, index));
-  }
-
-  private static key(entry: HarEntry): string {
-    return `${entry.startTime} ${entry.url}`;
-  }
-
-  private index(entry: HarEntry, index: number): void {
-    const key = EntryMatcher.key(entry);
-    this.byKey.set(key, [...(this.byKey.get(key) ?? []), index]);
-  }
-
-  refOf(entry: HarEntry): number {
-    const candidates = this.byKey.get(EntryMatcher.key(entry)) ?? [];
-    const ref = candidates.find((index) => !this.used.has(index)) ?? candidates[0];
-    if (ref !== undefined) {
-      this.used.add(ref);
-      return ref;
-    }
-    const appended = this.entries.push(entry) - 1;
-    this.index(entry, appended);
-    this.used.add(appended);
-    return appended;
-  }
+/** One step of the chain: it reads a flow of version `from` and returns it as version from + 1. */
+interface FlowMigration {
+  from: number;
+  migrate: (flow: Flow) => Flow;
 }
 
 /**
- * Converts the inline `resources` / `cacheResources` of version ≤ 2 steps into
- * `resourceRefs` / `cacheResourceRefs`. Returns the inputs untouched when no
- * step carries inline resources; never mutates them.
+ * The chain, in order: one step per version from MIN_FLOW_VERSION to FLOW_VERSION − 1. Bumping
+ * FLOW_VERSION adds the step from the previous version here, and its stored flow to the tests
+ * (scripts/gen-flow-fixtures.mjs).
  */
-function inlineResourcesToRefs(
-  pages: PageFlow[],
-  steps: DiagramStep[]
-): { pages: PageFlow[]; steps: DiagramStep[] } {
-  if (!steps.some(hasInlineResources)) return { pages, steps };
+export const FLOW_MIGRATIONS: readonly FlowMigration[] = [
+  {
+    // 7 → 8: entries gained every header (HarEntry.headers) and the compressed body size
+    // (HarEntry.encodedBodySize). A version-7 flow never kept them and its HAR is not at hand, so
+    // they stay absent; readers treat both as optional.
+    from: 7,
+    migrate: (flow) => flow,
+  },
+  {
+    // 8 → 9: the secrets of everything kept from the HAR and the trace (URLs, titles, initiators,
+    // Server-Timing descriptions, trace node names) are masked as a recording is read. A
+    // version-8 flow kept them as recorded: a copy is masked by the same rules.
+    from: 8,
+    migrate: (flow) => maskSecrets(structuredClone(flow)),
+  },
+];
 
-  const matchers = new Map<number, EntryMatcher>();
-  const matcherFor = (pageIndex: number): EntryMatcher | undefined => {
-    const page = pages[pageIndex];
-    if (!page) return undefined;
-    if (!matchers.has(pageIndex)) matchers.set(pageIndex, new EntryMatcher(page.har.entries));
-    return matchers.get(pageIndex);
-  };
+/** Why a stored flow cannot be read: "flow-too-old" or "flow-too-new". */
+export type FlowVersionErrorCode = "flow-too-old" | "flow-too-new";
 
-  const converted = steps.map((step: InlineResourceStep): DiagramStep => {
-    if (!hasInlineResources(step)) return step;
-    const { resources, cacheResources, ...rest } = step;
-    const matcher = matcherFor(step.pageIndex);
-    const toRefs = (list: HarEntry[] | undefined): number[] | undefined =>
-      matcher && list && list.length > 0 ? list.map((entry) => matcher.refOf(entry)) : undefined;
-    return {
-      ...rest,
-      resourceRefs: rest.resourceRefs ?? toRefs(resources),
-      cacheResourceRefs: rest.cacheResourceRefs ?? toRefs(cacheResources),
-    };
-  });
+/**
+ * A stored flow of a version this version does not read: older than MIN_FLOW_VERSION, or newer
+ * than FLOW_VERSION (written by a later htv). The English `message` is for the command line;
+ * `code` with the versions (`found`, and `minimum` to `supported` read) let the web app word it
+ * in its own language.
+ */
+export class FlowVersionError extends Error {
+  readonly code: FlowVersionErrorCode;
+  readonly minimum = MIN_FLOW_VERSION;
+  readonly supported = FLOW_VERSION;
 
-  const convertedPages = pages.map((page, pageIndex) => {
-    const matcher = matchers.get(pageIndex);
-    if (!matcher || matcher.entries.length === page.har.entries.length) return page;
-    return { ...page, har: { ...page.har, entries: matcher.entries } };
-  });
-
-  return { pages: convertedPages, steps: converted };
+  constructor(readonly found: number) {
+    const newer = found > FLOW_VERSION;
+    super(
+      `Flow version ${found} comes from ${newer ? "a newer" : "an older"} htv; this one reads versions ${MIN_FLOW_VERSION} to ${FLOW_VERSION}. ${newer ? "Open it with a newer htv, or regenerate" : "Regenerate"} the report from the HAR.`
+    );
+    this.name = "FlowVersionError";
+    this.code = newer ? "flow-too-new" : "flow-too-old";
+  }
 }
 
-// Fills the fields that older embedded flows lack, so readers can rely on the
-// current shape. Version 0 means "pre-versioning". Version ≤ 1 flows had a
-// single topology and cache report: every page gets a copy of the top-level ones.
-// Version ≤ 2 steps carried copies of their entries: they become references.
-// Version ≤ 3 analyses have no third-party clusters: their single third-parties node stays.
-// Version ≤ 4 steps have no kind: it is read from their title.
-// Version ≤ 8 flows hold the URLs as recorded: a copy is masked by the rules the parsers apply.
+// The version a stored flow declares; one without a version predates versioning (version 0).
+const storedVersion = (flow: Flow): number => (Number.isInteger(flow.version) ? flow.version : 0);
+
+/**
+ * Brings a stored flow up to the current version, applying each step of the chain from its own
+ * version. Throws a FlowVersionError for a flow older than MIN_FLOW_VERSION or newer than
+ * FLOW_VERSION. Never mutates the stored flow; a current one is returned as it is.
+ */
 export function normalizeFlow(stored: Flow): Flow {
-  const flow =
-    (stored.version ?? 0) < MASKED_FLOW_VERSION ? maskSecrets(structuredClone(stored)) : stored;
-  const indexed = flow.steps.every((step) => typeof step.pageIndex === "number")
-    ? flow.steps
-    : withDerivedPageIndex(flow.steps);
-  const steps = indexed.every((step) => step.kind) ? indexed : withDerivedKind(indexed);
-  const pageCount = Math.max(flow.pages.length, (steps.at(-1)?.pageIndex ?? 0) + 1);
-  // A flow without pageAnalyses (version ≤ 1) always wrote the top-level topology.
-  const pageAnalyses = (
-    flow.pageAnalyses ??
-    Array.from({ length: pageCount }, () => ({
-      nodes: flow.nodes!,
-      paths: flow.paths!,
-      cacheReport: flow.cacheReport!,
-    }))
-  ).map((analysis) =>
-    analysis.thirdPartyClusters ? analysis : { ...analysis, thirdPartyClusters: [] }
+  const version = storedVersion(stored);
+  if (version < MIN_FLOW_VERSION || version > FLOW_VERSION) throw new FlowVersionError(version);
+  if (version === FLOW_VERSION) return stored;
+  const upgraded = FLOW_MIGRATIONS.filter((step) => step.from >= version).reduce(
+    (flow, step) => step.migrate(flow),
+    stored
   );
-
-  const withRefs = inlineResourcesToRefs(flow.pages, steps);
-
-  return {
-    ...flow,
-    version: flow.version ?? 0,
-    clientRegion: isClientRegion(flow.clientRegion) ? flow.clientRegion : "default",
-    hints: flow.hints ?? {},
-    pageAnalyses,
-    pages: withRefs.pages,
-    steps: withRefs.steps,
-  };
+  return { ...upgraded, version: FLOW_VERSION };
 }

@@ -122,6 +122,8 @@ writeFileSync(join(webOut, "index.html"), html);
 
 // The schema of `--format findings`, which the document links to inside the published package.
 cpSync(resolve(cliDir, "../core/schema/findings.schema.json"), join(dist, "findings.schema.json"));
+// The schema of the flow that `--format json` prints and the HTML reports embed.
+cpSync(resolve(cliDir, "../core/schema/flow.schema.json"), join(dist, "flow.schema.json"));
 
 // The example of `--demo`: the flow the web app's demo button loads, read from disk when asked for.
 cpSync(join(webDir, "src/demo/demo-flow.json"), join(dist, "demo-flow.json"));

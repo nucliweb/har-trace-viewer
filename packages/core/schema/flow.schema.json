@@ -1,0 +1,586 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://unpkg.com/har-trace-viewer/dist/flow.schema.json",
+  "title": "htv flow",
+  "description": "A flow as htv writes it (the `flow`, `a` and `b` of `htv --format json`, and the flow a report embeds): its pages with the parsed HAR and trace, the topology and reports of each page, and the steps of the load. The envelope, the pages, the HAR entries, the topology, the steps and their metrics are described in full; the internals of each per-page report are not, apart from their recommendations, so a report can gain a field without a new flow version.",
+  "type": "object",
+  "required": ["version", "clientRegion", "hints", "pages", "pageAnalyses", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 9,
+      "description": "The data-model version. htv upgrades older flows it can read to this version and rejects the rest."
+    },
+    "clientRegion": { "$ref": "#/$defs/clientRegion" },
+    "hints": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "suggestedClientRegion": {
+          "type": "object",
+          "description": "The region the latencies suggest, and why.",
+          "required": ["region", "reason"],
+          "additionalProperties": false,
+          "properties": {
+            "region": { "const": "cn" },
+            "reason": { "type": "string" }
+          }
+        }
+      }
+    },
+    "pages": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/page" }
+    },
+    "pageAnalyses": {
+      "type": "array",
+      "description": "One per page, in the order of `pages`.",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/pageAnalysis" }
+    },
+    "steps": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/step" }
+    }
+  },
+  "$defs": {
+    "clientRegion": {
+      "enum": ["default", "cn"],
+      "description": "Where the browser sits: \"cn\" puts it behind the Great Firewall."
+    },
+    "nullableNumber": { "type": ["number", "null"] },
+    "index": { "type": "integer", "minimum": 0 },
+    "indices": { "type": "array", "items": { "$ref": "#/$defs/index" } },
+    "resourceType": {
+      "enum": ["document", "stylesheet", "script", "image", "font", "fetch", "other"]
+    },
+    "priority": { "enum": ["VeryHigh", "High", "Medium", "Low", "VeryLow"] },
+    "httpVersion": { "enum": ["h1", "h2", "h3", "unknown"] },
+    "contentEncoding": { "enum": ["br", "gzip", "zstd", "deflate", "identity", "none"] },
+    "networkRegion": {
+      "enum": [
+        "china",
+        "asia-pacific",
+        "europe",
+        "azure-cloud",
+        "united-states",
+        "north-america",
+        "south-america",
+        "africa",
+        "middle-east",
+        "client",
+        "edge",
+        "origin"
+      ]
+    },
+    "nodeId": {
+      "type": "string",
+      "description": "A node kind, or `third-parties:<cluster id>` for one cluster of third parties.",
+      "pattern": "^(browser|cache|gfw|edge|origin|third-parties|third-parties:.+)$"
+    },
+    "pathId": {
+      "type": "string",
+      "description": "A hop between two nodes; `browser-third-parties:<cluster id>` leads to one cluster.",
+      "pattern": "^(browser-gfw|gfw-edge|gfw-origin|browser-edge|edge-origin|browser-origin|browser-third-parties|browser-cache|browser-third-parties:.+)$"
+    },
+
+    "page": {
+      "type": "object",
+      "required": ["name", "har"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "har": { "$ref": "#/$defs/parsedHar" },
+        "trace": { "$ref": "#/$defs/parsedTrace" }
+      }
+    },
+    "parsedHar": {
+      "type": "object",
+      "required": ["pages", "entries", "documentEntry", "preconnectHints"],
+      "additionalProperties": false,
+      "properties": {
+        "pages": { "type": "array", "items": { "$ref": "#/$defs/harPage" } },
+        "entries": {
+          "type": "array",
+          "description": "The page's requests; steps refer to them by index.",
+          "items": { "$ref": "#/$defs/harEntry" }
+        },
+        "documentEntry": { "$ref": "#/$defs/harEntry" },
+        "documentRedirects": {
+          "type": "array",
+          "description": "The redirects the navigation followed before the document, in order.",
+          "items": { "$ref": "#/$defs/harEntry" }
+        },
+        "preconnectHints": {
+          "type": "object",
+          "description": "Origins the page preconnected to, by where the hint came from.",
+          "additionalProperties": { "enum": ["link-header", "early-hints"] }
+        },
+        "inferredCacheHits": {
+          "type": "array",
+          "description": "WebPageTest repeat views only: first-view resources taken as browser-cache hits.",
+          "items": {
+            "type": "object",
+            "required": ["url", "resourceType", "transferSize", "lifetime"],
+            "additionalProperties": false,
+            "properties": {
+              "url": { "type": "string" },
+              "resourceType": { "$ref": "#/$defs/resourceType" },
+              "transferSize": { "type": "number" },
+              "lifetime": { "type": "number" },
+              "priority": { "$ref": "#/$defs/priority" }
+            }
+          }
+        }
+      }
+    },
+    "harPage": {
+      "type": "object",
+      "required": ["id", "title", "onContentLoad", "onLoad"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "onContentLoad": { "$ref": "#/$defs/nullableNumber" },
+        "onLoad": { "$ref": "#/$defs/nullableNumber" },
+        "fcp": { "type": "number" },
+        "lcp": { "type": "number" }
+      }
+    },
+    "harEntry": {
+      "type": "object",
+      "description": "One request, as the parser keeps it: times in ms from the page start, sizes in bytes, secrets masked.",
+      "required": [
+        "url",
+        "startTime",
+        "duration",
+        "timing",
+        "ttfb",
+        "status",
+        "mimeType",
+        "resourceType",
+        "responseHeaders",
+        "transferSize",
+        "bodySize",
+        "isDocument",
+        "fromCache"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "url": { "type": "string" },
+        "method": { "type": "string" },
+        "ping": { "const": true },
+        "startTime": { "type": "number" },
+        "duration": { "type": "number" },
+        "timing": {
+          "type": "object",
+          "required": ["dns", "connect", "ssl", "send", "wait", "receive", "blocked"],
+          "additionalProperties": false,
+          "properties": {
+            "dns": { "type": "number" },
+            "connect": { "type": "number" },
+            "ssl": { "type": "number" },
+            "send": { "type": "number" },
+            "wait": { "type": "number" },
+            "receive": { "type": "number" },
+            "blocked": { "type": "number" },
+            "notApplicable": {
+              "type": "array",
+              "items": { "enum": ["blocked", "dns", "connect", "ssl"] }
+            }
+          }
+        },
+        "ttfb": { "type": "number" },
+        "status": { "type": "integer" },
+        "mimeType": { "type": "string" },
+        "resourceType": { "$ref": "#/$defs/resourceType" },
+        "priority": { "$ref": "#/$defs/priority" },
+        "responseHeaders": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "transferSize": { "type": "number" },
+        "bodySize": { "type": "number" },
+        "isDocument": { "type": "boolean" },
+        "fromCache": { "enum": ["disk", "memory", "unknown", false] },
+        "setsCookie": { "const": true },
+        "sendsAuthorization": { "const": true },
+        "redirectURL": { "type": "string" },
+        "bypassesCache": { "const": true },
+        "httpVersion": { "$ref": "#/$defs/httpVersion" },
+        "connectionId": { "type": "string" },
+        "contentEncoding": { "$ref": "#/$defs/contentEncoding" },
+        "serverTiming": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "dur": { "type": "number" },
+              "desc": { "type": "string" }
+            }
+          }
+        },
+        "advertisesHttp3": { "const": true },
+        "requestCookieBytes": { "type": "number" },
+        "initiator": {
+          "type": "object",
+          "required": ["type"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "type": "string" },
+            "url": { "type": "string" },
+            "lineNumber": { "type": "number" }
+          }
+        },
+        "headers": {
+          "type": "object",
+          "description": "Every request and response header as a `Name: value` line, sensitive values masked. Absent in flows upgraded from version 7.",
+          "required": ["request", "response"],
+          "additionalProperties": false,
+          "properties": {
+            "request": { "type": "array", "items": { "type": "string" } },
+            "response": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "encodedBodySize": {
+          "type": "number",
+          "description": "The compressed body bytes. Absent when the HAR does not give it, for a browser-cache hit, and in flows upgraded from version 7."
+        }
+      }
+    },
+    "parsedTrace": {
+      "type": "object",
+      "description": "What the Chrome trace says about the page. Its requests and main-thread profile are only read by the reports and are not described in full.",
+      "required": ["navigationStart", "fcp", "lcp", "cls", "inp", "navigationId", "url"],
+      "additionalProperties": false,
+      "properties": {
+        "navigationStart": { "type": "number", "description": "Microseconds." },
+        "fcp": { "$ref": "#/$defs/nullableNumber" },
+        "lcp": { "$ref": "#/$defs/nullableNumber" },
+        "cls": { "$ref": "#/$defs/nullableNumber" },
+        "inp": { "$ref": "#/$defs/nullableNumber" },
+        "navigationId": { "type": ["string", "null"] },
+        "url": { "type": ["string", "null"] },
+        "lcpCandidate": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["timeMs"],
+              "additionalProperties": false,
+              "properties": {
+                "timeMs": { "type": "number" },
+                "type": { "type": "string" },
+                "nodeId": { "type": "number" },
+                "nodeName": { "type": "string" },
+                "url": { "type": "string" },
+                "size": { "type": "number" },
+                "loadingAttr": { "type": "string" },
+                "imageDiscoveryMs": { "type": "number" },
+                "imageLoadStartMs": { "type": "number" },
+                "imageLoadEndMs": { "type": "number" }
+              }
+            }
+          ]
+        },
+        "firstInputMs": { "$ref": "#/$defs/nullableNumber" },
+        "requests": {
+          "type": "array",
+          "items": { "type": "object", "required": ["url", "sentAtMs"] }
+        },
+        "mainThread": { "type": ["object", "null"] }
+      }
+    },
+
+    "pageAnalysis": {
+      "type": "object",
+      "required": ["nodes", "paths", "cacheReport", "thirdPartyClusters"],
+      "additionalProperties": false,
+      "properties": {
+        "nodes": { "type": "array", "items": { "$ref": "#/$defs/node" } },
+        "paths": { "type": "array", "items": { "$ref": "#/$defs/path" } },
+        "thirdPartyClusters": {
+          "type": "array",
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/thirdPartyCluster" }
+        },
+        "cacheReport": { "$ref": "#/$defs/report" },
+        "networkReport": { "$ref": "#/$defs/report" },
+        "compressionReport": { "$ref": "#/$defs/report" },
+        "connectionsReport": { "$ref": "#/$defs/report" },
+        "thirdPartyReport": { "$ref": "#/$defs/report" },
+        "mainThreadReport": {
+          "$ref": "#/$defs/report",
+          "description": "Absent without a trace that profiles the main thread."
+        },
+        "renderReport": { "$ref": "#/$defs/report" },
+        "runSpread": {
+          "type": "object",
+          "description": "How each metric varied over the runs this page is the median of.",
+          "propertyNames": {
+            "enum": [
+              "ttfb",
+              "serverWait",
+              "fcp",
+              "lcp",
+              "cls",
+              "inp",
+              "tbt",
+              "dcl",
+              "onLoad",
+              "requests",
+              "cacheHits",
+              "transferBytes",
+              "cdnHitRatio",
+              "browserCacheHitRatio"
+            ]
+          },
+          "additionalProperties": {
+            "type": "object",
+            "required": ["min", "median", "max", "p75", "runs"],
+            "additionalProperties": false,
+            "properties": {
+              "min": { "type": "number" },
+              "median": { "type": "number" },
+              "max": { "type": "number" },
+              "p75": { "type": "number" },
+              "runs": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      }
+    },
+    "node": {
+      "type": "object",
+      "required": ["id", "label", "present"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/nodeId" },
+        "label": { "type": "string" },
+        "subLabel": { "type": "string" },
+        "present": { "type": "boolean" },
+        "region": { "$ref": "#/$defs/networkRegion" },
+        "resourceStats": {
+          "type": "object",
+          "required": ["count"],
+          "additionalProperties": false,
+          "properties": {
+            "count": { "type": "integer", "minimum": 0 },
+            "avgMs": { "type": "number" },
+            "avgMsKind": { "const": "median-ttfb" },
+            "label": { "type": "string" }
+          }
+        }
+      }
+    },
+    "path": {
+      "type": "object",
+      "required": ["id", "from", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/pathId" },
+        "from": { "$ref": "#/$defs/nodeId" },
+        "to": { "$ref": "#/$defs/nodeId" }
+      }
+    },
+    "thirdPartyCluster": {
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "provider",
+        "region",
+        "pop",
+        "hosts",
+        "requests",
+        "avgMs",
+        "bytes",
+        "hitRatio"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "label": { "type": "string" },
+        "provider": {
+          "enum": [
+            "akamai",
+            "cloudflare",
+            "fastly",
+            "cloudfront",
+            "gfe",
+            "google-cloud-cdn",
+            "vercel",
+            "netlify",
+            "azure-front-door",
+            "azure-cdn",
+            "bunny",
+            "keycdn",
+            "unknown",
+            "mixed"
+          ]
+        },
+        "region": { "$ref": "#/$defs/networkRegion" },
+        "pop": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["code", "city", "country", "region", "provider"],
+              "additionalProperties": false,
+              "properties": {
+                "code": { "type": "string" },
+                "city": { "type": "string" },
+                "country": { "type": "string" },
+                "region": { "$ref": "#/$defs/networkRegion" },
+                "provider": {
+                  "enum": [
+                    "cloudflare",
+                    "fastly",
+                    "cloudfront",
+                    "google-cloud-cdn",
+                    "vercel",
+                    "netlify",
+                    "azure-front-door",
+                    "bunny",
+                    "keycdn",
+                    "fly"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "hosts": { "type": "array", "items": { "type": "string" } },
+        "requests": { "type": "integer", "minimum": 0 },
+        "avgMs": { "$ref": "#/$defs/nullableNumber" },
+        "bytes": { "type": "number" },
+        "hitRatio": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "report": {
+      "type": "object",
+      "description": "A per-page report (cache, network, compression, connections, third parties, main thread, render). Only its recommendations are described here; see the htv types for the rest.",
+      "required": ["recommendations"],
+      "properties": {
+        "recommendations": { "type": "array", "items": { "$ref": "#/$defs/recommendation" } }
+      }
+    },
+    "recommendation": {
+      "type": "object",
+      "required": ["label", "description", "severity"],
+      "additionalProperties": false,
+      "properties": {
+        "label": { "type": "string" },
+        "description": { "type": "string" },
+        "severity": { "enum": ["good", "info", "warning", "critical"] },
+        "resources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["url", "transferSize"],
+            "additionalProperties": false,
+            "properties": {
+              "url": { "type": "string" },
+              "transferSize": { "type": "number" },
+              "cacheControl": { "type": "string" },
+              "detail": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+
+    "step": {
+      "type": "object",
+      "required": [
+        "pageIndex",
+        "kind",
+        "title",
+        "description",
+        "activeNodes",
+        "activePaths",
+        "metrics"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pageIndex": {
+          "$ref": "#/$defs/index",
+          "description": "Into `pages` and `pageAnalyses`; a transition belongs to the page it leads to."
+        },
+        "kind": {
+          "enum": [
+            "connection",
+            "request",
+            "ttfb",
+            "critical",
+            "secondary",
+            "third-party",
+            "fcp",
+            "lcp",
+            "loaded",
+            "transition"
+          ]
+        },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "timestamp": {
+          "type": "number",
+          "description": "Ms from the page origin; transitions have none."
+        },
+        "activeNodes": { "type": "array", "items": { "$ref": "#/$defs/nodeId" } },
+        "activePaths": { "type": "array", "items": { "$ref": "#/$defs/pathId" } },
+        "metrics": { "type": "array", "items": { "$ref": "#/$defs/metric" } },
+        "pathTimings": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/pathId" },
+          "additionalProperties": { "type": "string" }
+        },
+        "pathDirections": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/pathId" },
+          "additionalProperties": { "enum": ["request", "response"] }
+        },
+        "resourceRefs": {
+          "$ref": "#/$defs/indices",
+          "description": "Network requests of the step: indices into the page's har.entries."
+        },
+        "cacheResourceRefs": {
+          "$ref": "#/$defs/indices",
+          "description": "Browser-cache hits of the step: indices into the page's har.entries."
+        },
+        "inferredCacheRefs": {
+          "$ref": "#/$defs/indices",
+          "description": "Indices into the page's har.inferredCacheHits."
+        },
+        "badge": {
+          "type": "object",
+          "required": ["type", "value", "node"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "enum": ["ttfb", "fcp", "lcp", "onload"] },
+            "value": { "type": "string" },
+            "node": { "$ref": "#/$defs/nodeId" }
+          }
+        }
+      }
+    },
+    "metric": {
+      "type": "object",
+      "required": ["label", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "label": { "type": "string" },
+        "value": { "type": "string", "description": "As shown: \"480 ms\", \"1.8 s\", \"n/a\"." },
+        "raw": {
+          "type": "number",
+          "description": "The number behind the value; absent for \"n/a\"."
+        },
+        "unit": { "enum": ["ms", "bytes", "count", "ratio", "score"] }
+      }
+    }
+  }
+}

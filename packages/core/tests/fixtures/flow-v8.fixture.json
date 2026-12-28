@@ -1,0 +1,2373 @@
+{
+  "version": 8,
+  "clientRegion": "default",
+  "hints": {},
+  "pages": [
+    {
+      "name": "Home",
+      "har": {
+        "pages": [
+          {
+            "id": "page_1",
+            "title": "https://www.shop.example/",
+            "onContentLoad": 420,
+            "onLoad": 980
+          }
+        ],
+        "entries": [
+          {
+            "url": "http://shop.example/",
+            "method": "GET",
+            "startTime": 0,
+            "duration": 100,
+            "timing": {
+              "blocked": 1,
+              "dns": 18,
+              "connect": 42,
+              "ssl": 24,
+              "send": 1,
+              "wait": 24,
+              "receive": 14
+            },
+            "ttfb": 24,
+            "status": 301,
+            "mimeType": "text/html",
+            "resourceType": "document",
+            "priority": "VeryHigh",
+            "responseHeaders": {},
+            "transferSize": 300,
+            "bodySize": 0,
+            "isDocument": true,
+            "fromCache": false,
+            "redirectURL": "https://www.shop.example/",
+            "httpVersion": "h1",
+            "connectionId": "0",
+            "contentEncoding": "none",
+            "initiator": {
+              "type": "other"
+            },
+            "headers": {
+              "request": [],
+              "response": [
+                "location: https://www.shop.example/"
+              ]
+            },
+            "encodedBodySize": 300
+          },
+          {
+            "url": "https://www.shop.example/",
+            "method": "GET",
+            "startTime": 60,
+            "duration": 220,
+            "timing": {
+              "blocked": 1,
+              "dns": 18,
+              "connect": 42,
+              "ssl": 24,
+              "send": 1,
+              "wait": 96,
+              "receive": 62
+            },
+            "ttfb": 96,
+            "status": 200,
+            "mimeType": "text/html",
+            "resourceType": "document",
+            "priority": "VeryHigh",
+            "responseHeaders": {
+              "server": "cloudflare",
+              "cf-ray": "8f1c2b3a4d5e6f70-FRA",
+              "cf-cache-status": "DYNAMIC",
+              "cache-control": "private, max-age=0",
+              "content-encoding": "br",
+              "server-timing": "db;dur=42;desc=\"Database\""
+            },
+            "transferSize": 8200,
+            "bodySize": 32000,
+            "isDocument": true,
+            "fromCache": false,
+            "setsCookie": true,
+            "httpVersion": "h3",
+            "connectionId": "1",
+            "contentEncoding": "br",
+            "serverTiming": [
+              {
+                "name": "db",
+                "dur": 42,
+                "desc": "Database"
+              }
+            ],
+            "requestCookieBytes": 20,
+            "initiator": {
+              "type": "other"
+            },
+            "headers": {
+              "request": [
+                "cookie: sid=[redacted]******"
+              ],
+              "response": [
+                "server: cloudflare",
+                "cf-ray: 8f1c2b3a4d5e6f70-FRA",
+                "cf-cache-status: DYNAMIC",
+                "cache-control: private, max-age=0",
+                "content-encoding: br",
+                "set-cookie: sid=[redacted]******; Secure; HttpOnly",
+                "server-timing: db;dur=42;desc=\"Database\""
+              ]
+            },
+            "encodedBodySize": 8200
+          },
+          {
+            "url": "https://www.shop.example/css/main.css",
+            "method": "GET",
+            "startTime": 230,
+            "duration": 40,
+            "timing": {
+              "blocked": 1,
+              "dns": 0,
+              "connect": 0,
+              "ssl": 0,
+              "send": 1,
+              "wait": 24,
+              "receive": 14,
+              "notApplicable": [
+                "dns",
+                "connect",
+                "ssl"
+              ]
+            },
+            "ttfb": 24,
+            "status": 200,
+            "mimeType": "text/css",
+            "resourceType": "stylesheet",
+            "priority": "VeryHigh",
+            "responseHeaders": {
+              "server": "cloudflare",
+              "cf-cache-status": "HIT",
+              "cache-control": "public, max-age=31536000, immutable",
+              "content-encoding": "br"
+            },
+            "transferSize": 5200,
+            "bodySize": 24000,
+            "isDocument": false,
+            "fromCache": false,
+            "httpVersion": "h2",
+            "connectionId": "1",
+            "contentEncoding": "br",
+            "initiator": {
+              "type": "parser",
+              "url": "https://www.shop.example/"
+            },
+            "headers": {
+              "request": [],
+              "response": [
+                "server: cloudflare",
+                "cf-cache-status: HIT",
+                "cache-control: public, max-age=31536000, immutable",
+                "content-encoding: br"
+              ]
+            },
+            "encodedBodySize": 5200
+          },
+          {
+            "url": "https://www.shop.example/js/app.js",
+            "method": "GET",
+            "startTime": 235,
+            "duration": 90,
+            "timing": {
+              "blocked": 1,
+              "dns": 0,
+              "connect": 0,
+              "ssl": 0,
+              "send": 1,
+              "wait": 54,
+              "receive": 34,
+              "notApplicable": [
+                "dns",
+                "connect",
+                "ssl"
+              ]
+            },
+            "ttfb": 54,
+            "status": 200,
+            "mimeType": "application/javascript",
+            "resourceType": "script",
+            "priority": "High",
+            "responseHeaders": {
+              "server": "cloudflare",
+              "cf-cache-status": "HIT",
+              "cache-control": "public, max-age=31536000, immutable",
+              "content-encoding": "gzip"
+            },
+            "transferSize": 31000,
+            "bodySize": 90000,
+            "isDocument": false,
+            "fromCache": false,
+            "httpVersion": "h2",
+            "connectionId": "1",
+            "contentEncoding": "gzip",
+            "initiator": {
+              "type": "parser",
+              "url": "https://www.shop.example/"
+            },
+            "headers": {
+              "request": [],
+              "response": [
+                "server: cloudflare",
+                "cf-cache-status: HIT",
+                "cache-control: public, max-age=31536000, immutable",
+                "content-encoding: gzip"
+              ]
+            },
+            "encodedBodySize": 31000
+          },
+          {
+            "url": "https://www.shop.example/fonts/inter.woff2",
+            "method": "GET",
+            "startTime": 240,
+            "duration": 2,
+            "timing": {
+              "blocked": 1,
+              "dns": 0,
+              "connect": 0,
+              "ssl": 0,
+              "send": 1,
+              "wait": 1,
+              "receive": 0,
+              "notApplicable": [
+                "dns",
+                "connect",
+                "ssl"
+              ]
+            },
+            "ttfb": 1,
+            "status": 200,
+            "mimeType": "font/woff2",
+            "resourceType": "font",
+            "priority": "High",
+            "responseHeaders": {
+              "cache-control": "public, max-age=31536000, immutable"
+            },
+            "transferSize": 0,
+            "bodySize": 21000,
+            "isDocument": false,
+            "fromCache": "memory",
+            "httpVersion": "h2",
+            "connectionId": "1",
+            "contentEncoding": "none",
+            "initiator": {
+              "type": "parser",
+              "url": "https://www.shop.example/"
+            },
+            "headers": {
+              "request": [],
+              "response": [
+                "cache-control: public, max-age=31536000, immutable"
+              ]
+            }
+          },
+          {
+            "url": "https://www.shop.example/img/hero.jpg",
+            "method": "GET",
+            "startTime": 330,
+            "duration": 180,
+            "timing": {
+              "blocked": 1,
+              "dns": 0,
+              "connect": 0,
+              "ssl": 0,
+              "send": 1,
+              "wait": 108,
+              "receive": 70,
+              "notApplicable": [
+                "dns",
+                "connect",
+                "ssl"
+              ]
+            },
+            "ttfb": 108,
+            "status": 200,
+            "mimeType": "image/jpeg",
+            "resourceType": "image",
+            "priority": "Low",
+            "responseHeaders": {
+              "server": "cloudflare",
+              "cf-cache-status": "HIT",
+              "cache-control": "public, max-age=31536000, immutable"
+            },
+            "transferSize": 140300,
+            "bodySize": 140000,
+            "isDocument": false,
+            "fromCache": false,
+            "httpVersion": "h2",
+            "connectionId": "1",
+            "contentEncoding": "none",
+            "initiator": {
+              "type": "parser",
+              "url": "https://www.shop.example/"
+            },
+            "headers": {
+              "request": [],
+              "response": [
+                "server: cloudflare",
+                "cf-cache-status: HIT",
+                "cache-control: public, max-age=31536000, immutable"
+              ]
+            },
+            "encodedBodySize": 140300
+          },
+          {
+            "url": "https://cdn.analytics.example/tag.js",
+            "method": "GET",
+            "startTime": 360,
+            "duration": 180,
+            "timing": {
+              "blocked": 1,
+              "dns": 18,
+              "connect": 42,
+              "ssl": 24,
+              "send": 1,
+              "wait": 72,
+              "receive": 46
+            },
+            "ttfb": 72,
+            "status": 200,
+            "mimeType": "application/javascript",
+            "resourceType": "script",
+            "priority": "Low",
+            "responseHeaders": {
+              "cache-control": "public, max-age=3600"
+            },
+            "transferSize": 17000,
+            "bodySize": 50000,
+            "isDocument": false,
+            "fromCache": false,
+            "httpVersion": "h2",
+            "connectionId": "2",
+            "contentEncoding": "none",
+            "initiator": {
+              "type": "script",
+              "url": "https://www.shop.example/js/app.js"
+            },
+            "headers": {
+              "request": [],
+              "response": [
+                "cache-control: public, max-age=3600"
+              ]
+            },
+            "encodedBodySize": 17000
+          },
+          {
+            "url": "https://www.shop.example/img/missing.png",
+            "method": "GET",
+            "startTime": 400,
+            "duration": 40,
+            "timing": {
+              "blocked": 1,
+              "dns": 0,
+              "connect": 0,
+              "ssl": 0,
+              "send": 1,
+              "wait": 24,
+              "receive": 14,
+              "notApplicable": [
+                "dns",
+                "connect",
+                "ssl"
+              ]
+            },
+            "ttfb": 24,
+            "status": 404,
+            "mimeType": "text/html",
+            "resourceType": "image",
+            "priority": "Low",
+            "responseHeaders": {},
+            "transferSize": 700,
+            "bodySize": 500,
+            "isDocument": true,
+            "fromCache": false,
+            "httpVersion": "h2",
+            "connectionId": "1",
+            "contentEncoding": "none",
+            "initiator": {
+              "type": "parser",
+              "url": "https://www.shop.example/"
+            },
+            "headers": {
+              "request": [],
+              "response": []
+            },
+            "encodedBodySize": 700
+          },
+          {
+            "url": "https://api.shop.example/v1/cart?token=synthetic-secret-0123456789",
+            "method": "GET",
+            "startTime": 700,
+            "duration": 100,
+            "timing": {
+              "blocked": 1,
+              "dns": 18,
+              "connect": 42,
+              "ssl": 24,
+              "send": 1,
+              "wait": 24,
+              "receive": 14
+            },
+            "ttfb": 24,
+            "status": 200,
+            "mimeType": "application/json",
+            "resourceType": "fetch",
+            "priority": "High",
+            "responseHeaders": {
+              "cache-control": "no-store"
+            },
+            "transferSize": 900,
+            "bodySize": 1200,
+            "isDocument": false,
+            "fromCache": false,
+            "sendsAuthorization": true,
+            "httpVersion": "h2",
+            "connectionId": "3",
+            "contentEncoding": "none",
+            "initiator": {
+              "type": "script",
+              "url": "https://www.shop.example/js/app.js"
+            },
+            "headers": {
+              "request": [
+                "authorization: [redacted]"
+              ],
+              "response": [
+                "cache-control: no-store"
+              ]
+            },
+            "encodedBodySize": 900
+          }
+        ],
+        "documentEntry": {
+          "url": "https://www.shop.example/",
+          "method": "GET",
+          "startTime": 60,
+          "duration": 220,
+          "timing": {
+            "blocked": 1,
+            "dns": 18,
+            "connect": 42,
+            "ssl": 24,
+            "send": 1,
+            "wait": 96,
+            "receive": 62
+          },
+          "ttfb": 96,
+          "status": 200,
+          "mimeType": "text/html",
+          "resourceType": "document",
+          "priority": "VeryHigh",
+          "responseHeaders": {
+            "server": "cloudflare",
+            "cf-ray": "8f1c2b3a4d5e6f70-FRA",
+            "cf-cache-status": "DYNAMIC",
+            "cache-control": "private, max-age=0",
+            "content-encoding": "br",
+            "server-timing": "db;dur=42;desc=\"Database\""
+          },
+          "transferSize": 8200,
+          "bodySize": 32000,
+          "isDocument": true,
+          "fromCache": false,
+          "setsCookie": true,
+          "httpVersion": "h3",
+          "connectionId": "1",
+          "contentEncoding": "br",
+          "serverTiming": [
+            {
+              "name": "db",
+              "dur": 42,
+              "desc": "Database"
+            }
+          ],
+          "requestCookieBytes": 20,
+          "initiator": {
+            "type": "other"
+          },
+          "headers": {
+            "request": [
+              "cookie: sid=[redacted]******"
+            ],
+            "response": [
+              "server: cloudflare",
+              "cf-ray: 8f1c2b3a4d5e6f70-FRA",
+              "cf-cache-status: DYNAMIC",
+              "cache-control: private, max-age=0",
+              "content-encoding: br",
+              "set-cookie: sid=[redacted]******; Secure; HttpOnly",
+              "server-timing: db;dur=42;desc=\"Database\""
+            ]
+          },
+          "encodedBodySize": 8200
+        },
+        "documentRedirects": [
+          {
+            "url": "http://shop.example/",
+            "method": "GET",
+            "startTime": 0,
+            "duration": 100,
+            "timing": {
+              "blocked": 1,
+              "dns": 18,
+              "connect": 42,
+              "ssl": 24,
+              "send": 1,
+              "wait": 24,
+              "receive": 14
+            },
+            "ttfb": 24,
+            "status": 301,
+            "mimeType": "text/html",
+            "resourceType": "document",
+            "priority": "VeryHigh",
+            "responseHeaders": {},
+            "transferSize": 300,
+            "bodySize": 0,
+            "isDocument": true,
+            "fromCache": false,
+            "redirectURL": "https://www.shop.example/",
+            "httpVersion": "h1",
+            "connectionId": "0",
+            "contentEncoding": "none",
+            "initiator": {
+              "type": "other"
+            },
+            "headers": {
+              "request": [],
+              "response": [
+                "location: https://www.shop.example/"
+              ]
+            },
+            "encodedBodySize": 300
+          }
+        ],
+        "preconnectHints": {}
+      },
+      "trace": {
+        "navigationStart": 1000000000,
+        "fcp": 800,
+        "lcp": 9500,
+        "cls": 0.6300000000000002,
+        "inp": 388,
+        "navigationId": "NAV-1",
+        "url": "https://www.shop.example/",
+        "lcpCandidate": {
+          "timeMs": 9500,
+          "type": "image",
+          "nodeId": 103,
+          "nodeName": "IMG",
+          "url": "https://www.shop.example/img/hero.jpg",
+          "size": 53000
+        },
+        "firstInputMs": 10040,
+        "requests": [
+          {
+            "url": "https://www.shop.example/",
+            "sentAtMs": 0,
+            "resourceType": "Document",
+            "priority": "High",
+            "renderBlocking": "in_body_parser_blocking",
+            "isLinkPreload": true,
+            "initiator": {
+              "type": "parser",
+              "url": "https://www.shop.example/"
+            },
+            "startMs": 29,
+            "responseStartMs": 40,
+            "responseEndMs": 141,
+            "fromCache": true,
+            "endMs": 253,
+            "encodedDataLength": 86701
+          },
+          {
+            "url": "https://www.shop.example/js/app.js",
+            "sentAtMs": 1488,
+            "resourceType": "Stylesheet",
+            "priority": "High",
+            "renderBlocking": "non_blocking",
+            "isLinkPreload": false,
+            "initiator": {
+              "type": "parser",
+              "url": "https://www.shop.example/"
+            },
+            "startMs": 1501,
+            "responseStartMs": 1524,
+            "responseEndMs": 1629,
+            "fromCache": false,
+            "endMs": 1664,
+            "encodedDataLength": 21262
+          },
+          {
+            "url": "https://cdn.analytics.example/tag.js",
+            "sentAtMs": 1761,
+            "resourceType": "Image",
+            "priority": "High",
+            "renderBlocking": "non_blocking",
+            "isLinkPreload": false,
+            "initiator": {
+              "type": "parser",
+              "url": "https://www.shop.example/"
+            },
+            "startMs": 1781,
+            "responseStartMs": 1792,
+            "responseEndMs": 1882,
+            "fromCache": false,
+            "endMs": 1948,
+            "encodedDataLength": 9790
+          },
+          {
+            "url": "https://www.shop.example/fonts/inter.woff2",
+            "sentAtMs": 4259,
+            "resourceType": "Font",
+            "priority": "Low",
+            "renderBlocking": "non_blocking",
+            "isLinkPreload": false,
+            "initiator": {
+              "type": "parser",
+              "url": "https://www.shop.example/"
+            },
+            "startMs": 4278,
+            "responseStartMs": 4311,
+            "responseEndMs": 4393,
+            "fromCache": false,
+            "endMs": 4531.000000000119,
+            "encodedDataLength": 1510
+          },
+          {
+            "url": "https://www.shop.example/img/hero.jpg",
+            "sentAtMs": 4358,
+            "resourceType": "Font",
+            "priority": "VeryHigh",
+            "renderBlocking": "non_blocking",
+            "isLinkPreload": false,
+            "initiator": {
+              "type": "parser",
+              "url": "https://www.shop.example/"
+            },
+            "startMs": 4379,
+            "responseStartMs": 4420,
+            "responseEndMs": 4495,
+            "fromCache": false,
+            "endMs": 4566,
+            "encodedDataLength": 58196
+          },
+          {
+            "url": "https://www.shop.example/css/main.css",
+            "sentAtMs": 4536,
+            "resourceType": "Fetch",
+            "priority": "Low",
+            "renderBlocking": "non_blocking",
+            "isLinkPreload": false,
+            "initiator": {
+              "type": "parser",
+              "url": "https://www.shop.example/"
+            },
+            "startMs": 4563,
+            "responseStartMs": 4636,
+            "responseEndMs": 4652,
+            "fromCache": false,
+            "endMs": 4848.999999999881,
+            "encodedDataLength": 24982
+          }
+        ],
+        "mainThread": {
+          "busyMs": 153.5,
+          "byCategory": {
+            "scripting": 92.1,
+            "rendering": 0.66,
+            "painting": 0.39,
+            "parsing": 45,
+            "gc": 0,
+            "other": 15.35
+          },
+          "scripts": [
+            {
+              "url": "https://www.shop.example/",
+              "ms": 90,
+              "blockingMs": 0,
+              "tasks": 1
+            },
+            {
+              "url": "https://www.shop.example/img/missing.png",
+              "ms": 1.32,
+              "blockingMs": 0,
+              "tasks": 1
+            },
+            {
+              "url": "https://api.shop.example/v1/cart?token=synthetic-secret-0123456789",
+              "ms": 0.78,
+              "blockingMs": 0,
+              "tasks": 1
+            }
+          ],
+          "longTasks": [
+            {
+              "startMs": 2.2,
+              "durationMs": 150,
+              "blockingMs": 100,
+              "url": "https://www.shop.example/",
+              "category": "scripting"
+            }
+          ],
+          "tbtMs": 0,
+          "tbtFromMs": 800,
+          "tbtToMs": 10040,
+          "tbtEndedBy": "interaction",
+          "extensionMs": 0
+        }
+      }
+    },
+    {
+      "name": "Product",
+      "har": {
+        "pages": [
+          {
+            "id": "page_2",
+            "title": "https://www.shop.example/product/42",
+            "onContentLoad": 300,
+            "onLoad": 760
+          }
+        ],
+        "entries": [
+          {
+            "url": "https://www.shop.example/product/42",
+            "method": "GET",
+            "startTime": 0,
+            "duration": 140,
+            "timing": {
+              "blocked": 1,
+              "dns": 0,
+              "connect": 0,
+              "ssl": 0,
+              "send": 1,
+              "wait": 84,
+              "receive": 54,
+              "notApplicable": [
+                "dns",
+                "connect",
+                "ssl"
+              ]
+            },
+            "ttfb": 84,
+            "status": 200,
+            "mimeType": "text/html",
+            "resourceType": "document",
+            "priority": "VeryHigh",
+            "responseHeaders": {
+              "server": "cloudflare",
+              "cf-cache-status": "MISS",
+              "cache-control": "public, max-age=60",
+              "content-encoding": "br"
+            },
+            "transferSize": 7600,
+            "bodySize": 28000,
+            "isDocument": true,
+            "fromCache": false,
+            "httpVersion": "h3",
+            "connectionId": "1",
+            "contentEncoding": "br",
+            "initiator": {
+              "type": "other"
+            },
+            "headers": {
+              "request": [],
+              "response": [
+                "server: cloudflare",
+                "cf-cache-status: MISS",
+                "cache-control: public, max-age=60",
+                "content-encoding: br"
+              ]
+            },
+            "encodedBodySize": 7600
+          },
+          {
+            "url": "https://www.shop.example/css/main.css",
+            "method": "GET",
+            "startTime": 160,
+            "duration": 3,
+            "timing": {
+              "blocked": 1,
+              "dns": 0,
+              "connect": 0,
+              "ssl": 0,
+              "send": 1,
+              "wait": 2,
+              "receive": 0,
+              "notApplicable": [
+                "dns",
+                "connect",
+                "ssl"
+              ]
+            },
+            "ttfb": 2,
+            "status": 200,
+            "mimeType": "text/css",
+            "resourceType": "stylesheet",
+            "priority": "VeryHigh",
+            "responseHeaders": {
+              "server": "cloudflare",
+              "cf-cache-status": "HIT",
+              "cache-control": "public, max-age=31536000, immutable",
+              "content-encoding": "br"
+            },
+            "transferSize": 0,
+            "bodySize": 24000,
+            "isDocument": false,
+            "fromCache": "disk",
+            "httpVersion": "h2",
+            "connectionId": "1",
+            "contentEncoding": "br",
+            "initiator": {
+              "type": "parser",
+              "url": "https://www.shop.example/"
+            },
+            "headers": {
+              "request": [],
+              "response": [
+                "server: cloudflare",
+                "cf-cache-status: HIT",
+                "cache-control: public, max-age=31536000, immutable",
+                "content-encoding: br"
+              ]
+            }
+          },
+          {
+            "url": "https://www.shop.example/img/product-42.webp",
+            "method": "GET",
+            "startTime": 210,
+            "duration": 110,
+            "timing": {
+              "blocked": 1,
+              "dns": 0,
+              "connect": 0,
+              "ssl": 0,
+              "send": 1,
+              "wait": 66,
+              "receive": 42,
+              "notApplicable": [
+                "dns",
+                "connect",
+                "ssl"
+              ]
+            },
+            "ttfb": 66,
+            "status": 200,
+            "mimeType": "image/webp",
+            "resourceType": "image",
+            "priority": "High",
+            "responseHeaders": {
+              "server": "cloudflare",
+              "cf-cache-status": "HIT",
+              "cache-control": "public, max-age=31536000, immutable"
+            },
+            "transferSize": 60200,
+            "bodySize": 60000,
+            "isDocument": false,
+            "fromCache": false,
+            "httpVersion": "h2",
+            "connectionId": "1",
+            "contentEncoding": "none",
+            "initiator": {
+              "type": "parser",
+              "url": "https://www.shop.example/"
+            },
+            "headers": {
+              "request": [],
+              "response": [
+                "server: cloudflare",
+                "cf-cache-status: HIT",
+                "cache-control: public, max-age=31536000, immutable"
+              ]
+            },
+            "encodedBodySize": 60200
+          },
+          {
+            "url": "https://api.shop.example/v1/stock/42?token=synthetic-secret-0123456789",
+            "method": "GET",
+            "startTime": 500,
+            "duration": 40,
+            "timing": {
+              "blocked": 1,
+              "dns": 0,
+              "connect": 0,
+              "ssl": 0,
+              "send": 1,
+              "wait": 24,
+              "receive": 14,
+              "notApplicable": [
+                "dns",
+                "connect",
+                "ssl"
+              ]
+            },
+            "ttfb": 24,
+            "status": 200,
+            "mimeType": "application/json",
+            "resourceType": "fetch",
+            "priority": "High",
+            "responseHeaders": {
+              "cache-control": "no-store"
+            },
+            "transferSize": 450,
+            "bodySize": 300,
+            "isDocument": false,
+            "fromCache": false,
+            "httpVersion": "h2",
+            "connectionId": "3",
+            "contentEncoding": "none",
+            "initiator": {
+              "type": "script",
+              "url": "https://www.shop.example/js/app.js"
+            },
+            "headers": {
+              "request": [],
+              "response": [
+                "cache-control: no-store"
+              ]
+            },
+            "encodedBodySize": 450
+          }
+        ],
+        "documentEntry": {
+          "url": "https://www.shop.example/product/42",
+          "method": "GET",
+          "startTime": 0,
+          "duration": 140,
+          "timing": {
+            "blocked": 1,
+            "dns": 0,
+            "connect": 0,
+            "ssl": 0,
+            "send": 1,
+            "wait": 84,
+            "receive": 54,
+            "notApplicable": [
+              "dns",
+              "connect",
+              "ssl"
+            ]
+          },
+          "ttfb": 84,
+          "status": 200,
+          "mimeType": "text/html",
+          "resourceType": "document",
+          "priority": "VeryHigh",
+          "responseHeaders": {
+            "server": "cloudflare",
+            "cf-cache-status": "MISS",
+            "cache-control": "public, max-age=60",
+            "content-encoding": "br"
+          },
+          "transferSize": 7600,
+          "bodySize": 28000,
+          "isDocument": true,
+          "fromCache": false,
+          "httpVersion": "h3",
+          "connectionId": "1",
+          "contentEncoding": "br",
+          "initiator": {
+            "type": "other"
+          },
+          "headers": {
+            "request": [],
+            "response": [
+              "server: cloudflare",
+              "cf-cache-status: MISS",
+              "cache-control: public, max-age=60",
+              "content-encoding: br"
+            ]
+          },
+          "encodedBodySize": 7600
+        },
+        "documentRedirects": [],
+        "preconnectHints": {}
+      }
+    }
+  ],
+  "pageAnalyses": [
+    {
+      "nodes": [
+        {
+          "id": "browser",
+          "label": "Browser",
+          "present": true,
+          "region": "client"
+        },
+        {
+          "id": "edge",
+          "label": "Cloudflare",
+          "subLabel": "Frankfurt",
+          "present": true,
+          "region": "europe",
+          "resourceStats": {
+            "count": 3,
+            "avgMs": 103.33333333333333,
+            "label": "CDN hit"
+          }
+        },
+        {
+          "id": "origin",
+          "label": "Origin Server",
+          "subLabel": "cloudflare",
+          "present": true,
+          "region": "origin",
+          "resourceStats": {
+            "count": 1,
+            "avgMs": 100,
+            "label": "CDN miss"
+          }
+        },
+        {
+          "id": "third-parties",
+          "label": "3rd Parties",
+          "present": true,
+          "region": "origin",
+          "resourceStats": {
+            "count": 1,
+            "avgMs": 72,
+            "avgMsKind": "median-ttfb"
+          }
+        },
+        {
+          "id": "cache",
+          "label": "Browser cache",
+          "subLabel": "memory",
+          "present": true,
+          "region": "client",
+          "resourceStats": {
+            "count": 1,
+            "label": "from cache"
+          }
+        }
+      ],
+      "paths": [
+        {
+          "id": "browser-edge",
+          "from": "browser",
+          "to": "edge"
+        },
+        {
+          "id": "edge-origin",
+          "from": "edge",
+          "to": "origin"
+        },
+        {
+          "id": "browser-third-parties",
+          "from": "browser",
+          "to": "third-parties"
+        },
+        {
+          "id": "browser-cache",
+          "from": "browser",
+          "to": "cache"
+        }
+      ],
+      "cacheReport": {
+        "document": {
+          "cdnStatus": "bypass",
+          "maxAge": 0,
+          "age": null,
+          "immutable": false,
+          "mustRevalidate": false,
+          "noStore": false
+        },
+        "ownResources": {
+          "total": 5,
+          "network": 4,
+          "cdnHits": 3,
+          "cdnHitRatio": 0.75,
+          "immutableCount": 4,
+          "immutableRatio": 0.8
+        },
+        "browser": {
+          "total": 6,
+          "fromDisk": 0,
+          "fromMemory": 1,
+          "fromUnknownStore": 0,
+          "inferred": 0,
+          "revalidated": 0,
+          "hitRatio": 0.16666666666666666
+        },
+        "recommendations": [
+          {
+            "label": "Personalized document not cached",
+            "description": "The document sets a cookie, so it looks personalized: private is right, it keeps shared caches from serving it to other users. Cache its static assets instead.",
+            "severity": "info"
+          },
+          {
+            "label": "Static assets use long-term caching",
+            "description": "80% of own resources use immutable long-term caching — ideal for content-hashed assets.",
+            "severity": "good"
+          },
+          {
+            "label": "Low browser cache hit ratio",
+            "description": "Only 17% of resources came from browser cache. Review Cache-Control headers for static assets.",
+            "severity": "warning"
+          }
+        ]
+      },
+      "thirdPartyClusters": [
+        {
+          "id": "direct",
+          "label": "Direct",
+          "provider": "unknown",
+          "region": "origin",
+          "pop": null,
+          "hosts": [
+            "cdn.analytics.example"
+          ],
+          "requests": 1,
+          "avgMs": 72,
+          "bytes": 17000,
+          "hitRatio": 0
+        }
+      ],
+      "networkReport": {
+        "duplicates": [],
+        "documentRedirects": {
+          "hops": [
+            {
+              "url": "http://shop.example/",
+              "status": 301,
+              "target": "https://www.shop.example/",
+              "costMs": 60
+            }
+          ],
+          "delayMs": 60
+        },
+        "resourceRedirects": {
+          "hops": [],
+          "totalMs": 0
+        },
+        "errors": [
+          {
+            "url": "https://www.shop.example/img/missing.png",
+            "status": 404,
+            "resourceType": "image",
+            "transferSize": 700
+          }
+        ],
+        "mixedContent": [],
+        "recommendations": [
+          {
+            "label": "The document is behind a redirect",
+            "description": "The navigation followed 1 redirect before it requested the document, which delayed it by 60 ms: each one is a round trip, often on a new connection, before the browser can start on the page. Link to https://www.shop.example/ directly.",
+            "severity": "warning",
+            "resources": [
+              {
+                "url": "http://shop.example/",
+                "transferSize": 300,
+                "detail": "301 → https://www.shop.example/ · 60 ms"
+              }
+            ]
+          },
+          {
+            "label": "1 request failed (4xx)",
+            "description": "These URLs do not exist or were refused: each one cost the browser a request that brought nothing the page can use. Fix the URLs, or remove the references to them.",
+            "severity": "warning",
+            "resources": [
+              {
+                "url": "https://www.shop.example/img/missing.png",
+                "transferSize": 700,
+                "detail": "404"
+              }
+            ]
+          }
+        ]
+      },
+      "compressionReport": {
+        "byType": [
+          {
+            "type": "js",
+            "requests": 2,
+            "uncompressedBytes": 140000,
+            "wireBytes": 48000,
+            "encodings": {
+              "gzip": 1,
+              "none": 1
+            }
+          },
+          {
+            "type": "html",
+            "requests": 1,
+            "uncompressedBytes": 32000,
+            "wireBytes": 8200,
+            "encodings": {
+              "br": 1
+            }
+          },
+          {
+            "type": "css",
+            "requests": 1,
+            "uncompressedBytes": 24000,
+            "wireBytes": 5200,
+            "encodings": {
+              "br": 1
+            }
+          },
+          {
+            "type": "json",
+            "requests": 1,
+            "uncompressedBytes": 1200,
+            "wireBytes": 900,
+            "encodings": {
+              "none": 1
+            }
+          }
+        ],
+        "uncompressed": [
+          {
+            "url": "https://cdn.analytics.example/tag.js",
+            "type": "js",
+            "bytes": 50000,
+            "wireBytes": 17000,
+            "potentialSavings": 35000
+          },
+          {
+            "url": "https://api.shop.example/v1/cart?token=synthetic-secret-0123456789",
+            "type": "json",
+            "bytes": 1200,
+            "wireBytes": 900,
+            "potentialSavings": 840
+          }
+        ],
+        "gzipOnly": [
+          {
+            "url": "https://www.shop.example/js/app.js",
+            "type": "js",
+            "encoding": "gzip",
+            "bytes": 90000,
+            "wireBytes": 31000,
+            "potentialSavings": 4650
+          }
+        ],
+        "images": {
+          "byFormat": [
+            {
+              "format": "jpeg",
+              "requests": 1,
+              "bytes": 140300
+            }
+          ],
+          "legacy": [
+            {
+              "url": "https://www.shop.example/img/hero.jpg",
+              "format": "jpeg",
+              "bytes": 140300,
+              "webpSavings": 42090,
+              "avifSavings": 70150
+            }
+          ],
+          "encoded": []
+        },
+        "potentialSavings": 82580,
+        "recommendations": [
+          {
+            "label": "Text responses served uncompressed",
+            "description": "2 text responses were sent without compression: 51 KB that Brotli or gzip would cut by about 70%, some 36 KB less to download. Enable Brotli (or gzip) on the server or CDN for HTML, CSS, JavaScript, JSON and SVG.",
+            "severity": "warning",
+            "resources": [
+              {
+                "url": "https://cdn.analytics.example/tag.js",
+                "transferSize": 17000,
+                "detail": "50 KB uncompressed · ~35 KB to save"
+              },
+              {
+                "url": "https://api.shop.example/v1/cart?token=synthetic-secret-0123456789",
+                "transferSize": 900,
+                "detail": "1.2 KB uncompressed · ~840 B to save"
+              }
+            ]
+          },
+          {
+            "label": "Brotli would shrink gzip responses",
+            "description": "1 text response is compressed with gzip only. Brotli, which every current browser accepts, typically makes them 15–20% smaller than gzip: about 4.7 KB here. Serve Brotli (or Zstandard) to the browsers that ask for it, precompressing static files at the highest level.",
+            "severity": "info",
+            "resources": [
+              {
+                "url": "https://www.shop.example/js/app.js",
+                "transferSize": 31000,
+                "detail": "gzip · ~4.7 KB to save"
+              }
+            ]
+          },
+          {
+            "label": "Legacy image formats",
+            "description": "1 image is served as JPEG or PNG. WebP would save about 42 KB and AVIF about 70 KB, with the same visual quality. Serve modern formats through <picture> or content negotiation on Accept, as image CDNs do.",
+            "severity": "info",
+            "resources": [
+              {
+                "url": "https://www.shop.example/img/hero.jpg",
+                "transferSize": 140300,
+                "detail": "jpeg · ~42 KB as WebP, ~70 KB as AVIF"
+              }
+            ]
+          }
+        ]
+      },
+      "connectionsReport": {
+        "hosts": [
+          {
+            "host": "www.shop.example",
+            "protocol": "mixed",
+            "requests": 5,
+            "connections": 1,
+            "requestsPerConnection": 5,
+            "dnsLookups": 1,
+            "tcpHandshakes": 1,
+            "tlsHandshakes": 1,
+            "advertisesHttp3": false,
+            "staticOnly": false,
+            "cookieBytes": 20,
+            "maxCookieBytes": 20
+          },
+          {
+            "host": "shop.example",
+            "protocol": "h1",
+            "requests": 1,
+            "connections": 1,
+            "requestsPerConnection": 1,
+            "dnsLookups": 1,
+            "tcpHandshakes": 1,
+            "tlsHandshakes": 1,
+            "advertisesHttp3": false,
+            "staticOnly": false,
+            "cookieBytes": 0,
+            "maxCookieBytes": 0
+          },
+          {
+            "host": "cdn.analytics.example",
+            "protocol": "h2",
+            "requests": 1,
+            "connections": 1,
+            "requestsPerConnection": 1,
+            "dnsLookups": 1,
+            "tcpHandshakes": 1,
+            "tlsHandshakes": 1,
+            "advertisesHttp3": false,
+            "staticOnly": true,
+            "cookieBytes": 0,
+            "maxCookieBytes": 0
+          },
+          {
+            "host": "api.shop.example",
+            "protocol": "h2",
+            "requests": 1,
+            "connections": 1,
+            "requestsPerConnection": 1,
+            "dnsLookups": 1,
+            "tcpHandshakes": 1,
+            "tlsHandshakes": 1,
+            "advertisesHttp3": false,
+            "staticOnly": false,
+            "cookieBytes": 0,
+            "maxCookieBytes": 0
+          }
+        ],
+        "serverTiming": [
+          {
+            "name": "db",
+            "dur": 42,
+            "desc": "Database"
+          }
+        ],
+        "recommendations": [
+          {
+            "label": "Hosts still on HTTP/1.1",
+            "description": "1 host serves the page over HTTP/1.1, which sends one request at a time per connection: the browser opens up to six connections per host, each with its own handshake, and queues the rest. Serve it over HTTP/2 or HTTP/3, which multiplex every request on one connection, from the server or a CDN in front of it.",
+            "severity": "info",
+            "resources": [
+              {
+                "url": "http://shop.example/",
+                "transferSize": 300,
+                "detail": "1 request · 1 connection"
+              }
+            ]
+          }
+        ]
+      },
+      "renderReport": {
+        "lcp": {
+          "lcpMs": 9500,
+          "element": {
+            "nodeId": 103,
+            "tagName": "IMG",
+            "type": "image"
+          },
+          "resource": {
+            "url": "https://www.shop.example/img/hero.jpg",
+            "discoveredAtMs": 4358,
+            "requestedAtMs": 4379,
+            "respondedAtMs": 4495,
+            "loadedAtMs": 4566,
+            "transferSize": 140300,
+            "priority": "Low",
+            "fetchPriorityHint": null,
+            "preloaded": false,
+            "fromCache": false,
+            "initiator": {
+              "type": "parser",
+              "url": "https://www.shop.example/"
+            }
+          },
+          "phases": {
+            "ttfb": 40,
+            "resourceLoadDelay": 4318,
+            "resourceLoadDuration": 208,
+            "elementRenderDelay": 4934
+          },
+          "notes": [
+            "stopped-at-first-input"
+          ]
+        },
+        "renderBlocking": {
+          "source": "trace",
+          "fcpMs": 800,
+          "documentEndMs": 253,
+          "resources": [],
+          "totalBytes": 0,
+          "heldMs": 0,
+          "chains": []
+        },
+        "recommendations": [
+          {
+            "label": "LCP image discovered late",
+            "description": "The browser started loading the LCP image 4.3 s after the first byte of the document (45% of the LCP). To start it sooner, add fetchpriority=\"high\" to the image.",
+            "severity": "critical",
+            "resources": [
+              {
+                "url": "https://www.shop.example/img/hero.jpg",
+                "transferSize": 140300
+              }
+            ]
+          },
+          {
+            "label": "LCP element render delay",
+            "description": "The LCP element painted 4.9 s after its resource finished loading (52% of the LCP). Render-blocking stylesheets and scripts, long main-thread tasks or client-side rendering hold it back: inline the critical CSS, defer scripts and render the element on the server.",
+            "severity": "critical",
+            "resources": [
+              {
+                "url": "https://www.shop.example/img/hero.jpg",
+                "transferSize": 140300
+              }
+            ]
+          },
+          {
+            "label": "Render-blocking resources are minimal",
+            "description": "Nothing but the document blocks the first paint.",
+            "severity": "good"
+          }
+        ]
+      },
+      "thirdPartyReport": {
+        "entities": [
+          {
+            "name": "analytics.example",
+            "category": "other",
+            "known": false,
+            "hosts": [
+              "cdn.analytics.example"
+            ],
+            "requests": 1,
+            "bytes": 17000,
+            "cacheHits": 0,
+            "beforeLoad": {
+              "requests": 1,
+              "bytes": 17000
+            },
+            "afterLoad": {
+              "requests": 0,
+              "bytes": 0
+            },
+            "renderBlocking": 0,
+            "medianTtfbMs": 72,
+            "mainThreadMs": 0,
+            "blockingMs": 0
+          }
+        ],
+        "totals": {
+          "requests": 1,
+          "bytes": 17000,
+          "entities": 1,
+          "cacheHits": 0,
+          "beforeLoad": {
+            "requests": 1,
+            "bytes": 17000
+          },
+          "afterLoad": {
+            "requests": 0,
+            "bytes": 0
+          },
+          "renderBlocking": 0
+        },
+        "page": {
+          "requests": 8,
+          "bytes": 203600
+        },
+        "byteShare": 0.08349705304518663,
+        "requestShare": 0.125,
+        "consentManager": null,
+        "recommendations": [
+          {
+            "label": "Third parties are light",
+            "description": "1 third party took 8% of the bytes and 13% of the requests, and none held the first paint.",
+            "severity": "good"
+          }
+        ]
+      },
+      "mainThreadReport": {
+        "busyMs": 153.5,
+        "byCategory": {
+          "scripting": 92.1,
+          "rendering": 0.66,
+          "painting": 0.39,
+          "parsing": 45,
+          "gc": 0,
+          "other": 15.35
+        },
+        "tbtMs": 0,
+        "tbtFromMs": 800,
+        "tbtToMs": 10040,
+        "tbtEndedBy": "interaction",
+        "longTasks": [
+          {
+            "startMs": 2.2,
+            "durationMs": 150,
+            "blockingMs": 100,
+            "url": "https://www.shop.example/",
+            "category": "scripting"
+          }
+        ],
+        "scripts": [
+          {
+            "url": "https://www.shop.example/",
+            "ms": 90,
+            "blockingMs": 0,
+            "tasks": 1,
+            "party": "first",
+            "entity": "shop.example"
+          },
+          {
+            "url": "https://www.shop.example/img/missing.png",
+            "ms": 1.32,
+            "blockingMs": 0,
+            "tasks": 1,
+            "party": "first",
+            "entity": "shop.example"
+          },
+          {
+            "url": "https://api.shop.example/v1/cart?token=synthetic-secret-0123456789",
+            "ms": 0.78,
+            "blockingMs": 0,
+            "tasks": 1,
+            "party": "first",
+            "entity": "shop.example"
+          }
+        ],
+        "parties": [
+          {
+            "entity": "shop.example",
+            "party": "first",
+            "ms": 92.1,
+            "blockingMs": 0,
+            "scripts": 3
+          }
+        ],
+        "extensionMs": 0,
+        "recommendations": [
+          {
+            "label": "Main thread stays responsive",
+            "description": "No task over 50 ms ran between the first contentful paint and the first interaction: the page could answer input at any moment (main thread busy 154 ms in all).",
+            "severity": "good"
+          }
+        ]
+      }
+    },
+    {
+      "nodes": [
+        {
+          "id": "browser",
+          "label": "Browser",
+          "present": true,
+          "region": "client"
+        },
+        {
+          "id": "edge",
+          "label": "Cloudflare",
+          "present": true,
+          "region": "edge",
+          "resourceStats": {
+            "count": 1,
+            "avgMs": 110,
+            "label": "CDN hit"
+          }
+        },
+        {
+          "id": "origin",
+          "label": "Origin Server",
+          "subLabel": "cloudflare",
+          "present": true,
+          "region": "origin",
+          "resourceStats": {
+            "count": 1,
+            "avgMs": 40,
+            "label": "CDN miss"
+          }
+        },
+        {
+          "id": "third-parties",
+          "label": "3rd Parties",
+          "present": false,
+          "region": "origin"
+        },
+        {
+          "id": "cache",
+          "label": "Browser cache",
+          "subLabel": "disk",
+          "present": true,
+          "region": "client",
+          "resourceStats": {
+            "count": 1,
+            "label": "from cache"
+          }
+        }
+      ],
+      "paths": [
+        {
+          "id": "browser-edge",
+          "from": "browser",
+          "to": "edge"
+        },
+        {
+          "id": "edge-origin",
+          "from": "edge",
+          "to": "origin"
+        },
+        {
+          "id": "browser-third-parties",
+          "from": "browser",
+          "to": "third-parties"
+        },
+        {
+          "id": "browser-cache",
+          "from": "browser",
+          "to": "cache"
+        }
+      ],
+      "cacheReport": {
+        "document": {
+          "cdnStatus": "miss",
+          "maxAge": 60,
+          "age": null,
+          "immutable": false,
+          "mustRevalidate": false,
+          "noStore": false
+        },
+        "ownResources": {
+          "total": 3,
+          "network": 2,
+          "cdnHits": 1,
+          "cdnHitRatio": 0.5,
+          "immutableCount": 2,
+          "immutableRatio": 0.6666666666666666
+        },
+        "browser": {
+          "total": 3,
+          "fromDisk": 1,
+          "fromMemory": 0,
+          "fromUnknownStore": 0,
+          "inferred": 0,
+          "revalidated": 0,
+          "hitRatio": 0.3333333333333333
+        },
+        "recommendations": [
+          {
+            "label": "CDN miss on document",
+            "description": "The HTML document was not served from CDN cache. Ensure the CDN is configured to cache HTML responses.",
+            "severity": "warning"
+          },
+          {
+            "label": "Low browser cache hit ratio",
+            "description": "Only 33% of resources came from browser cache. Review Cache-Control headers for static assets.",
+            "severity": "warning"
+          }
+        ]
+      },
+      "thirdPartyClusters": [],
+      "networkReport": {
+        "duplicates": [],
+        "documentRedirects": {
+          "hops": [],
+          "delayMs": 0
+        },
+        "resourceRedirects": {
+          "hops": [],
+          "totalMs": 0
+        },
+        "errors": [],
+        "mixedContent": [],
+        "recommendations": []
+      },
+      "compressionReport": {
+        "byType": [
+          {
+            "type": "html",
+            "requests": 1,
+            "uncompressedBytes": 28000,
+            "wireBytes": 7600,
+            "encodings": {
+              "br": 1
+            }
+          },
+          {
+            "type": "json",
+            "requests": 1,
+            "uncompressedBytes": 300,
+            "wireBytes": 450,
+            "encodings": {
+              "none": 1
+            }
+          }
+        ],
+        "uncompressed": [],
+        "gzipOnly": [],
+        "images": {
+          "byFormat": [
+            {
+              "format": "webp",
+              "requests": 1,
+              "bytes": 60200
+            }
+          ],
+          "legacy": [],
+          "encoded": []
+        },
+        "potentialSavings": 0,
+        "recommendations": [
+          {
+            "label": "Text compressed with Brotli or Zstandard, images in modern formats",
+            "description": "Every text response of 1 KB or more is compressed with Brotli or Zstandard, and 1 of 1 image is WebP, AVIF or SVG, with no large JPEG or PNG left.",
+            "severity": "good"
+          }
+        ]
+      },
+      "connectionsReport": {
+        "hosts": [
+          {
+            "host": "www.shop.example",
+            "protocol": "mixed",
+            "requests": 2,
+            "connections": 1,
+            "requestsPerConnection": 2,
+            "dnsLookups": 0,
+            "tcpHandshakes": 0,
+            "tlsHandshakes": 0,
+            "advertisesHttp3": false,
+            "staticOnly": false,
+            "cookieBytes": 0,
+            "maxCookieBytes": 0
+          },
+          {
+            "host": "api.shop.example",
+            "protocol": "h2",
+            "requests": 1,
+            "connections": 1,
+            "requestsPerConnection": 1,
+            "dnsLookups": 0,
+            "tcpHandshakes": 0,
+            "tlsHandshakes": 0,
+            "advertisesHttp3": false,
+            "staticOnly": false,
+            "cookieBytes": 0,
+            "maxCookieBytes": 0
+          }
+        ],
+        "serverTiming": [],
+        "recommendations": []
+      },
+      "renderReport": {
+        "lcp": null,
+        "renderBlocking": {
+          "source": "har",
+          "fcpMs": null,
+          "documentEndMs": 140,
+          "resources": [],
+          "totalBytes": 0,
+          "heldMs": 0,
+          "chains": []
+        },
+        "recommendations": [
+          {
+            "label": "Render-blocking resources are minimal",
+            "description": "Nothing but the document blocks the first paint.",
+            "severity": "good"
+          }
+        ]
+      },
+      "thirdPartyReport": {
+        "entities": [],
+        "totals": {
+          "requests": 0,
+          "bytes": 0,
+          "entities": 0,
+          "cacheHits": 0,
+          "beforeLoad": {
+            "requests": 0,
+            "bytes": 0
+          },
+          "afterLoad": {
+            "requests": 0,
+            "bytes": 0
+          },
+          "renderBlocking": 0
+        },
+        "page": {
+          "requests": 3,
+          "bytes": 68250
+        },
+        "byteShare": 0,
+        "requestShare": 0,
+        "consentManager": null,
+        "recommendations": [
+          {
+            "label": "No third-party requests",
+            "description": "Every request of the page went to its own domain: no connection to another server, no script and no tracker outside the page's control weighs on it.",
+            "severity": "good"
+          }
+        ]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "pageIndex": 0,
+      "kind": "connection",
+      "title": "DNS + initial connection",
+      "description": "Browser resolves the domain and establishes a TCP/TLS connection to Cloudflare.",
+      "timestamp": 60,
+      "activeNodes": [
+        "browser"
+      ],
+      "activePaths": [],
+      "metrics": [
+        {
+          "label": "DNS",
+          "value": "18 ms",
+          "raw": 18,
+          "unit": "ms"
+        },
+        {
+          "label": "TCP connect",
+          "value": "18 ms",
+          "raw": 18,
+          "unit": "ms"
+        },
+        {
+          "label": "TLS",
+          "value": "24 ms",
+          "raw": 24,
+          "unit": "ms"
+        }
+      ]
+    },
+    {
+      "pageIndex": 0,
+      "kind": "request",
+      "title": "First request in flight",
+      "description": "Browser sends the HTTP request for the HTML document.",
+      "timestamp": 121,
+      "activeNodes": [
+        "browser",
+        "edge",
+        "origin"
+      ],
+      "activePaths": [
+        "browser-edge",
+        "edge-origin"
+      ],
+      "metrics": [],
+      "pathTimings": {
+        "browser-edge": "DNS 18ms · TCP 18ms · TLS 24ms"
+      },
+      "pathDirections": {
+        "browser-edge": "request",
+        "edge-origin": "request"
+      }
+    },
+    {
+      "pageIndex": 0,
+      "kind": "ttfb",
+      "title": "TTFB — First byte received",
+      "description": "Cloudflare responds with the first byte of the HTML document.",
+      "timestamp": 218,
+      "activeNodes": [
+        "browser",
+        "edge",
+        "origin"
+      ],
+      "activePaths": [
+        "browser-edge",
+        "edge-origin"
+      ],
+      "metrics": [
+        {
+          "label": "TTFB (from navigation)",
+          "value": "218 ms",
+          "raw": 218,
+          "unit": "ms"
+        },
+        {
+          "label": "Server wait",
+          "value": "96 ms",
+          "raw": 96,
+          "unit": "ms"
+        }
+      ],
+      "pathTimings": {
+        "browser-edge": "Server wait 96ms"
+      },
+      "pathDirections": {
+        "browser-edge": "response",
+        "edge-origin": "response"
+      },
+      "badge": {
+        "type": "ttfb",
+        "value": "218 ms",
+        "node": "browser"
+      }
+    },
+    {
+      "pageIndex": 0,
+      "kind": "critical",
+      "title": "Critical resources loading",
+      "description": "Browser parses the HTML and fetches render-blocking CSS and scripts.",
+      "timestamp": 230,
+      "activeNodes": [
+        "browser",
+        "edge"
+      ],
+      "activePaths": [
+        "browser-edge"
+      ],
+      "metrics": [
+        {
+          "label": "CSS files",
+          "value": "1",
+          "raw": 1,
+          "unit": "count"
+        },
+        {
+          "label": "JS files",
+          "value": "1",
+          "raw": 1,
+          "unit": "count"
+        }
+      ],
+      "pathTimings": {
+        "browser-edge": "2 files · avg 65ms"
+      },
+      "resourceRefs": [
+        2,
+        3
+      ]
+    },
+    {
+      "pageIndex": 0,
+      "kind": "secondary",
+      "title": "Secondary resources",
+      "description": "Async scripts, images, and fonts load in the background.",
+      "timestamp": 240,
+      "activeNodes": [
+        "browser",
+        "edge",
+        "cache"
+      ],
+      "activePaths": [
+        "browser-edge",
+        "browser-cache"
+      ],
+      "metrics": [
+        {
+          "label": "Resources",
+          "value": "2",
+          "raw": 2,
+          "unit": "count"
+        },
+        {
+          "label": "From cache",
+          "value": "1",
+          "raw": 1,
+          "unit": "count"
+        }
+      ],
+      "pathTimings": {
+        "browser-edge": "1 resource · avg 180ms",
+        "browser-cache": "1 from cache"
+      },
+      "resourceRefs": [
+        5
+      ],
+      "cacheResourceRefs": [
+        4
+      ],
+      "pathDirections": {
+        "browser-cache": "response"
+      }
+    },
+    {
+      "pageIndex": 0,
+      "kind": "third-party",
+      "title": "Third-party requests",
+      "description": "Browser fetches resources from external domains.",
+      "timestamp": 360,
+      "activeNodes": [
+        "browser",
+        "third-parties"
+      ],
+      "activePaths": [
+        "browser-third-parties"
+      ],
+      "pathTimings": {
+        "browser-third-parties": "1 req · TTFB 72ms"
+      },
+      "metrics": [
+        {
+          "label": "Domains",
+          "value": "1",
+          "raw": 1,
+          "unit": "count"
+        },
+        {
+          "label": "Requests",
+          "value": "1",
+          "raw": 1,
+          "unit": "count"
+        }
+      ],
+      "resourceRefs": [
+        6
+      ]
+    },
+    {
+      "pageIndex": 0,
+      "kind": "fcp",
+      "title": "First Contentful Paint",
+      "description": "The browser renders the first visible content on screen. It happens after secondary resources started loading.",
+      "timestamp": 800,
+      "activeNodes": [
+        "browser"
+      ],
+      "activePaths": [],
+      "metrics": [
+        {
+          "label": "FCP",
+          "value": "800 ms",
+          "raw": 800,
+          "unit": "ms"
+        }
+      ],
+      "badge": {
+        "type": "fcp",
+        "value": "800 ms",
+        "node": "browser"
+      }
+    },
+    {
+      "pageIndex": 0,
+      "kind": "lcp",
+      "title": "Largest Contentful Paint",
+      "description": "The largest visible element in the viewport has finished rendering. It happens after secondary resources started loading.",
+      "timestamp": 9500,
+      "activeNodes": [
+        "browser"
+      ],
+      "activePaths": [],
+      "metrics": [
+        {
+          "label": "LCP",
+          "value": "9.5 s",
+          "raw": 9500,
+          "unit": "ms"
+        }
+      ],
+      "badge": {
+        "type": "lcp",
+        "value": "9.5 s",
+        "node": "browser"
+      }
+    },
+    {
+      "pageIndex": 0,
+      "kind": "loaded",
+      "title": "Page loaded",
+      "description": "The load event fires — all resources have been downloaded.",
+      "timestamp": 980,
+      "activeNodes": [
+        "browser",
+        "cache"
+      ],
+      "activePaths": [
+        "browser-cache"
+      ],
+      "metrics": [
+        {
+          "label": "onLoad",
+          "value": "980 ms",
+          "raw": 980,
+          "unit": "ms"
+        },
+        {
+          "label": "DCL",
+          "value": "420 ms",
+          "raw": 420,
+          "unit": "ms"
+        },
+        {
+          "label": "CLS",
+          "value": "0.630",
+          "raw": 0.6300000000000002,
+          "unit": "score"
+        },
+        {
+          "label": "INP",
+          "value": "388 ms",
+          "raw": 388,
+          "unit": "ms"
+        }
+      ],
+      "resourceRefs": [
+        0,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "badge": {
+        "type": "onload",
+        "value": "980 ms",
+        "node": "browser"
+      },
+      "pathTimings": {
+        "browser-cache": "1 from cache"
+      },
+      "pathDirections": {
+        "browser-cache": "response"
+      }
+    },
+    {
+      "pageIndex": 1,
+      "kind": "transition",
+      "title": "→ User navigates to Product",
+      "description": "The user leaves Home and navigates to Product.",
+      "activeNodes": [
+        "browser"
+      ],
+      "activePaths": [],
+      "metrics": []
+    },
+    {
+      "pageIndex": 1,
+      "kind": "connection",
+      "title": "Connection reused",
+      "description": "Browser reuses the connection it already had open to Cloudflare: no DNS lookup, TCP or TLS handshake.",
+      "timestamp": 0,
+      "activeNodes": [
+        "browser"
+      ],
+      "activePaths": [],
+      "metrics": [
+        {
+          "label": "Connection",
+          "value": "reused"
+        }
+      ]
+    },
+    {
+      "pageIndex": 1,
+      "kind": "request",
+      "title": "First request in flight",
+      "description": "Browser sends the HTTP request for the HTML document.",
+      "timestamp": 1,
+      "activeNodes": [
+        "browser",
+        "edge",
+        "origin"
+      ],
+      "activePaths": [
+        "browser-edge",
+        "edge-origin"
+      ],
+      "metrics": [],
+      "pathTimings": {
+        "browser-edge": "connection reused"
+      },
+      "pathDirections": {
+        "browser-edge": "request",
+        "edge-origin": "request"
+      }
+    },
+    {
+      "pageIndex": 1,
+      "kind": "ttfb",
+      "title": "TTFB — First byte received",
+      "description": "Cloudflare responds with the first byte of the HTML document.",
+      "timestamp": 86,
+      "activeNodes": [
+        "browser",
+        "edge",
+        "origin"
+      ],
+      "activePaths": [
+        "browser-edge",
+        "edge-origin"
+      ],
+      "metrics": [
+        {
+          "label": "TTFB (from navigation)",
+          "value": "86 ms",
+          "raw": 86,
+          "unit": "ms"
+        },
+        {
+          "label": "Server wait",
+          "value": "84 ms",
+          "raw": 84,
+          "unit": "ms"
+        }
+      ],
+      "pathTimings": {
+        "browser-edge": "Server wait 84ms"
+      },
+      "pathDirections": {
+        "browser-edge": "response",
+        "edge-origin": "response"
+      },
+      "badge": {
+        "type": "ttfb",
+        "value": "86 ms",
+        "node": "browser"
+      }
+    },
+    {
+      "pageIndex": 1,
+      "kind": "critical",
+      "title": "Critical resources loading",
+      "description": "Browser parses the HTML and fetches render-blocking CSS and scripts.",
+      "timestamp": 160,
+      "activeNodes": [
+        "browser",
+        "cache"
+      ],
+      "activePaths": [
+        "browser-cache"
+      ],
+      "metrics": [
+        {
+          "label": "From cache",
+          "value": "1",
+          "raw": 1,
+          "unit": "count"
+        }
+      ],
+      "pathTimings": {
+        "browser-cache": "1 from cache"
+      },
+      "cacheResourceRefs": [
+        1
+      ],
+      "pathDirections": {
+        "browser-cache": "response"
+      }
+    },
+    {
+      "pageIndex": 1,
+      "kind": "secondary",
+      "title": "Secondary resources",
+      "description": "Async scripts, images, and fonts load in the background.",
+      "timestamp": 210,
+      "activeNodes": [
+        "browser",
+        "edge"
+      ],
+      "activePaths": [
+        "browser-edge"
+      ],
+      "metrics": [
+        {
+          "label": "Resources",
+          "value": "1",
+          "raw": 1,
+          "unit": "count"
+        }
+      ],
+      "pathTimings": {
+        "browser-edge": "1 resource · avg 110ms"
+      },
+      "resourceRefs": [
+        2
+      ]
+    },
+    {
+      "pageIndex": 1,
+      "kind": "loaded",
+      "title": "Page loaded",
+      "description": "The load event fires — all resources have been downloaded.",
+      "timestamp": 760,
+      "activeNodes": [
+        "browser",
+        "cache"
+      ],
+      "activePaths": [
+        "browser-cache"
+      ],
+      "metrics": [
+        {
+          "label": "onLoad",
+          "value": "760 ms",
+          "raw": 760,
+          "unit": "ms"
+        },
+        {
+          "label": "DCL",
+          "value": "300 ms",
+          "raw": 300,
+          "unit": "ms"
+        },
+        {
+          "label": "CLS",
+          "value": "n/a",
+          "unit": "score"
+        },
+        {
+          "label": "INP",
+          "value": "n/a",
+          "unit": "ms"
+        }
+      ],
+      "resourceRefs": [
+        1,
+        2,
+        3
+      ],
+      "badge": {
+        "type": "onload",
+        "value": "760 ms",
+        "node": "browser"
+      },
+      "pathTimings": {
+        "browser-cache": "1 from cache"
+      },
+      "pathDirections": {
+        "browser-cache": "response"
+      }
+    }
+  ]
+}

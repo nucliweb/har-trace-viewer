@@ -10,7 +10,6 @@ import {
   generateFlow,
   nodeKind,
   normalizeFlow,
-  stepKindFromTitle,
 } from "../src/steps/step-generator.js";
 import { getStepCacheResources, getStepResources } from "../src/steps/step-resources.js";
 import { formatMetricValue } from "../src/utils/format.js";
@@ -877,97 +876,10 @@ describe("generateFlow — client region", () => {
 });
 
 describe("normalizeFlow", () => {
-  it("treats a flow without version as version 0 in the default region with no hints", () => {
-    const current = generateFlow([{ name: "Home", har: loadHar() }]);
-    // Shape of a flow embedded before versioning existed: one top-level topology.
-    const { nodes, paths, cacheReport } = current.pageAnalyses[0];
-    const legacy: Partial<Flow> = { ...current, nodes, paths, cacheReport };
-    delete legacy.version;
-    delete legacy.clientRegion;
-    delete legacy.hints;
-    delete legacy.pageAnalyses;
-
-    const normalized = normalizeFlow(legacy as Flow);
-
-    expect(normalized.version).toBe(0);
-    expect(normalized.clientRegion).toBe("default");
-    expect(normalized.hints).toEqual({});
-    expect(normalized.pageAnalyses[0].nodes).toEqual(nodes);
-  });
-
-  // Shape of a version-1 flow: one shared topology, steps without pageIndex.
-  function versionOneFlow(): Flow {
-    const har = loadHar();
-    const current = generateFlow([
-      { name: "Home", har },
-      { name: "Docs", har },
-      { name: "Blog", har },
-    ]);
-    const legacy: Partial<Flow> = {
-      ...current,
-      version: 1,
-      nodes: current.pageAnalyses[0].nodes,
-      paths: current.pageAnalyses[0].paths,
-      cacheReport: current.pageAnalyses[0].cacheReport,
-      steps: current.steps.map((step) => {
-        const legacyStep: Partial<DiagramStep> = { ...step };
-        delete legacyStep.pageIndex;
-        return legacyStep as DiagramStep;
-      }),
-    };
-    delete legacy.pageAnalyses;
-    return legacy as Flow;
-  }
-
-  it("synthesizes one analysis per page from the top-level fields of a version-1 flow", () => {
-    const legacy = versionOneFlow();
-
-    const normalized = normalizeFlow(legacy);
-
-    expect(normalized.version).toBe(1);
-    expect(normalized.pageAnalyses).toHaveLength(3);
-    for (const analysis of normalized.pageAnalyses) {
-      expect(analysis.nodes).toEqual(legacy.nodes);
-      expect(analysis.paths).toEqual(legacy.paths);
-      expect(analysis.cacheReport).toEqual(legacy.cacheReport);
-    }
-  });
-
-  it("derives sequential pageIndex values from the transition steps of a version-1 flow", () => {
-    const normalized = normalizeFlow(versionOneFlow());
-
-    const transitions = normalized.steps
-      .map((s, i) => ({ s, i }))
-      .filter(({ s }) => s.title.startsWith("→"));
-    expect(transitions.map(({ s }) => s.pageIndex)).toEqual([1, 2]);
-    normalized.steps.forEach((step, i) => {
-      const expected = i < transitions[0].i ? 0 : i < transitions[1].i ? 1 : 2;
-      expect(step.pageIndex).toBe(expected);
-    });
-  });
-
   it("returns a current flow unchanged", () => {
     const current = generateFlow([{ name: "Home", har: loadHar() }], { clientRegion: "cn" });
 
     expect(normalizeFlow(current)).toEqual(current);
-  });
-
-  it("keeps the single third-parties node of a version-3 flow and gives it no clusters", () => {
-    const current = generateFlow([{ name: "Home", har: makeHar([thirdPartyScript(200)]) }]);
-    const legacy = JSON.parse(JSON.stringify(current)) as Flow;
-    legacy.version = 3;
-    for (const analysis of legacy.pageAnalyses) {
-      delete (analysis as Partial<typeof analysis>).thirdPartyClusters;
-    }
-
-    const normalized = normalizeFlow(legacy);
-
-    expect(normalized.version).toBe(3);
-    expect(normalized.pageAnalyses[0].thirdPartyClusters).toEqual([]);
-    expect(normalized.pageAnalyses[0].nodes).toEqual(legacy.pageAnalyses[0].nodes);
-    expect(
-      normalized.pageAnalyses[0].nodes.filter((n) => nodeKind(n.id) === "third-parties")
-    ).toEqual([expect.objectContaining({ id: "third-parties" })]);
   });
 });
 
@@ -1039,91 +951,6 @@ describe("step resource references", () => {
     expect(restored.steps.map((s) => getStepCacheResources(restored, s))).toEqual(
       flow.steps.map((s) => getStepCacheResources(flow, s))
     );
-  });
-});
-
-describe("normalizeFlow — version 2 inline resources", () => {
-  type InlineStep = DiagramStep & { resources?: HarEntry[]; cacheResources?: HarEntry[] };
-
-  // Shape of a version-2 flow after JSON: steps carry copies of their entries.
-  function versionTwoFlow(current: Flow): Flow {
-    const legacy = JSON.parse(JSON.stringify(current)) as Flow;
-    legacy.version = 2;
-    legacy.steps = current.steps.map((step) => {
-      const inline: InlineStep = JSON.parse(JSON.stringify(step));
-      delete inline.resourceRefs;
-      delete inline.cacheResourceRefs;
-      const resources = getStepResources(current, step);
-      const cacheResources = getStepCacheResources(current, step);
-      if (resources.length > 0) inline.resources = JSON.parse(JSON.stringify(resources));
-      if (cacheResources.length > 0)
-        inline.cacheResources = JSON.parse(JSON.stringify(cacheResources));
-      return inline;
-    });
-    return legacy;
-  }
-
-  it("converts inline resources into references to the page entries", () => {
-    const current = recordedTwoPageFlow();
-
-    const normalized = normalizeFlow(versionTwoFlow(current));
-
-    expect(normalized.version).toBe(2);
-    normalized.steps.forEach((step, i) => {
-      expect(step.resourceRefs).toEqual(current.steps[i].resourceRefs);
-      expect(step.cacheResourceRefs).toEqual(current.steps[i].cacheResourceRefs);
-      expect(step).not.toHaveProperty("resources");
-      expect(step).not.toHaveProperty("cacheResources");
-    });
-    normalized.pages.forEach((page, i) => {
-      expect(page.har.entries).toHaveLength(current.pages[i].har.entries.length);
-    });
-  });
-
-  it("appends an inline resource missing from the page entries and references it", () => {
-    const current = generateFlow([{ name: "Home", har: loadHar() }]);
-    const legacy = versionTwoFlow(current);
-    const critical = legacy.steps.find((s) => s.title.includes("Critical")) as InlineStep;
-    const orphan = { ...critical.resources![0], url: "https://example.com/orphan.css" };
-    critical.resources!.push(orphan);
-    const entryCount = legacy.pages[0].har.entries.length;
-
-    const normalized = normalizeFlow(legacy);
-
-    const { entries } = normalized.pages[0].har;
-    expect(entries).toHaveLength(entryCount + 1);
-    expect(entries.at(-1)).toEqual(orphan);
-    const step = normalized.steps.find((s) => s.title.includes("Critical"))!;
-    expect(step.resourceRefs?.at(-1)).toBe(entryCount);
-    expect(getStepResources(normalized, step).at(-1)).toEqual(orphan);
-    expect(legacy.pages[0].har.entries).toHaveLength(entryCount);
-  });
-
-  it("maps repeated url and startTime pairs to distinct entries in order", () => {
-    const entry = loadHar().entries[1];
-    const twin = { ...entry, duration: entry.duration + 1 };
-    const har = loadHar();
-    har.entries = [har.documentEntry, entry, twin];
-    const legacy = {
-      ...generateFlow([{ name: "Home", har }]),
-      version: 2,
-      steps: [
-        {
-          pageIndex: 0,
-          title: "Critical resources loading",
-          description: "",
-          activeNodes: [],
-          activePaths: [],
-          metrics: [],
-          resources: [entry, twin],
-          // Version-2 steps predate the kind.
-        } as Omit<InlineStep, "kind"> as InlineStep,
-      ],
-    } as Flow;
-
-    const normalized = normalizeFlow(JSON.parse(JSON.stringify(legacy)) as Flow);
-
-    expect(normalized.steps[0].resourceRefs).toEqual([1, 2]);
   });
 });
 
@@ -1779,26 +1606,6 @@ describe("step kinds", () => {
     const docs = flow.steps.filter((s) => s.pageIndex === 1);
     expect(docs[0].kind).toBe("transition");
     expect(docs.slice(1).map((s) => s.kind)).not.toContain("transition");
-  });
-
-  it("derives the kind from the title for flows that predate it", () => {
-    const current = generateFlow([
-      { name: "Home", har: loadHar(), trace: loadTrace() },
-      { name: "Docs", har: loadHar() },
-    ]);
-    const legacy = JSON.parse(JSON.stringify(current)) as Flow;
-    legacy.version = 4;
-    for (const step of legacy.steps) delete (step as Partial<DiagramStep>).kind;
-
-    const normalized = normalizeFlow(legacy);
-
-    expect(kinds(normalized)).toEqual(kinds(current));
-  });
-
-  it("falls back to the badge, then to a resource group, for an unknown title", () => {
-    expect(stepKindFromTitle("Something else", "lcp")).toBe("lcp");
-    expect(stepKindFromTitle("Something else", "onload")).toBe("loaded");
-    expect(stepKindFromTitle("Something else")).toBe("secondary");
   });
 });
 

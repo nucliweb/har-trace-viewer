@@ -1,5 +1,7 @@
 import { Component } from "react";
 import type { ReactNode } from "react";
+import { FlowVersionError } from "@htv/core";
+import type { Messages } from "../i18n/en.js";
 import { useMessages } from "../i18n/context.js";
 import styles from "./ViewErrorBoundary.module.css";
 
@@ -10,17 +12,19 @@ interface Texts {
 }
 
 interface Props {
-  texts: Texts;
+  texts: (error: unknown) => Texts;
+  /** An error found before the view could render (a flow this version does not read). */
+  error: Error | null;
   /** Leaves the failed view, back to the start screen. */
   onReset: () => void;
   children: ReactNode;
 }
 
-class Boundary extends Component<Props, { failed: boolean }> {
-  state = { failed: false };
+class Boundary extends Component<Props, { failed: boolean; thrown: unknown }> {
+  state = { failed: false, thrown: undefined as unknown };
 
-  static getDerivedStateFromError() {
-    return { failed: true };
+  static getDerivedStateFromError(thrown: unknown) {
+    return { failed: true, thrown };
   }
 
   componentDidCatch(error: unknown) {
@@ -28,39 +32,50 @@ class Boundary extends Component<Props, { failed: boolean }> {
   }
 
   render() {
-    const { texts, onReset, children } = this.props;
-    if (!this.state.failed) return children;
+    const { texts, error, onReset, children } = this.props;
+    if (!error && !this.state.failed) return children;
+    const { title, message, startOver } = texts(error ?? this.state.thrown);
     return (
       <div className={styles.failure} role="alert">
         <h2 className={styles.title} tabIndex={-1} ref={(node) => node?.focus()}>
-          {texts.title}
+          {title}
         </h2>
-        <p className={styles.message}>{texts.message}</p>
+        <p className={styles.message}>{message}</p>
         <button type="button" className={styles.action} onClick={onReset}>
-          {texts.startOver}
+          {startOver}
         </button>
       </div>
     );
   }
 }
 
+// A flow of a version this one does not read says which and what to do; anything else is a view
+// that could not be drawn.
+function failureTexts(error: unknown, t: Messages["errors"]): Texts {
+  if (error instanceof FlowVersionError) {
+    const message = t.flowVersion[error.code](error);
+    return { title: t.flowTitle, message, startOver: t.startOver };
+  }
+  return { title: t.viewTitle, message: t.viewMessage, startOver: t.startOver };
+}
+
 /**
  * Keeps a view that throws while rendering from blanking the whole app: a message and a way
- * back to the start screen take its place.
+ * back to the start screen take its place. Given an `error`, it shows that one instead of the
+ * view: a stored flow that could not be read.
  */
 export function ViewErrorBoundary({
+  error = null,
   onReset,
   children,
 }: {
+  error?: Error | null;
   onReset: () => void;
   children: ReactNode;
 }) {
   const t = useMessages().errors;
   return (
-    <Boundary
-      texts={{ title: t.viewTitle, message: t.viewMessage, startOver: t.startOver }}
-      onReset={onReset}
-    >
+    <Boundary texts={(failure) => failureTexts(failure, t)} error={error} onReset={onReset}>
       {children}
     </Boundary>
   );

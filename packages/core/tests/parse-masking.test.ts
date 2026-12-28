@@ -235,7 +235,7 @@ describe("the flow version", () => {
     const read = normalizeFlow(old);
 
     expect(leaks(read)).toEqual([]);
-    expect(read.version).toBe(8);
+    expect(read.version).toBe(FLOW_VERSION);
     expect(read.pages[0].har.entries[1].url).toBe(MASKED_DOCUMENT_URL);
     expect(read.pages[0].trace?.url).toBe(MASKED_DOCUMENT_URL);
     expect(read.steps[0].description).toBe(`Requested ${MASKED_DOCUMENT_URL}`);

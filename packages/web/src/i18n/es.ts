@@ -26,6 +26,13 @@ export const es: Messages = {
     viewMessage:
       "No se ha podido dibujar esta vista. Tus archivos siguen intactos; vuelve al inicio para cargarlos otra vez.",
     startOver: "Volver al inicio",
+    flowTitle: "No se puede mostrar este flujo",
+    flowVersion: {
+      "flow-too-new": (v) =>
+        `Lo escribió un HTV más reciente (versión de flujo ${v.found}); este lee de la ${v.minimum} a la ${v.supported}. Ábrelo con un HTV más reciente o vuelve a generar el informe desde el HAR.`,
+      "flow-too-old": (v) =>
+        `Lo escribió un HTV anterior (versión de flujo ${v.found}); este lee de la ${v.minimum} a la ${v.supported}. Vuelve a generar el informe desde el HAR.`,
+    },
   },
   settings: {
     title: "Configuración",

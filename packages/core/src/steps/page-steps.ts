@@ -28,7 +28,7 @@ import type {
 // Steps are built per page and tagged with their pageIndex by generateFlow.
 type PageStep = Omit<DiagramStep, "pageIndex">;
 
-export const TRANSITION_TITLE_PREFIX = "→ User navigates to ";
+const TRANSITION_TITLE_PREFIX = "→ User navigates to ";
 
 // A step metric: the number in its unit and its display, "n/a" without a number.
 function metric(label: string, raw: number | null | undefined, unit: MetricUnit): Metric {

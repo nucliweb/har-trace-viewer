@@ -6,6 +6,15 @@ Versions 0.3.0, 0.4.0, 0.4.1 and 0.5.0 were tagged but not published to npm; the
 
 ## [Unreleased]
 
+### Added
+
+- Reject a flow written by a newer htv with a message that names its version and the versions this one reads, in the web app and the HTML report, where it was drawn as if it were current.
+- Ship `dist/flow.schema.json`, a JSON schema (draft 2020-12) of the flow that `--format json` prints and the HTML reports embed.
+
+### Changed
+
+- **Breaking:** flows older than version 7, written before 0.3.0, are rejected with a message that names their version and says to generate the report again from the HAR.
+
 ### Fixed
 
 - Leave the cursor keys and Enter out of the status bar of the terminal report on the Waterfall and Resources tabs while a filter matches no request.

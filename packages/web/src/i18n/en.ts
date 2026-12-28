@@ -5,6 +5,13 @@
 
 const plural = (n: number, one: string, other: string) => `${n} ${n === 1 ? one : other}`;
 
+// The versions of a stored flow that could not be read (see FlowVersionError in @htv/core).
+interface FlowVersions {
+  found: number;
+  minimum: number;
+  supported: number;
+}
+
 export const en = {
   // The language of these texts, as <html lang> and the lang attribute name it.
   lang: "en",
@@ -30,6 +37,15 @@ export const en = {
     viewMessage:
       "This view could not be drawn. Your files are untouched; start over to load them again.",
     startOver: "Back to the start",
+    // A stored flow (a report's) of a version this one does not read, by FlowVersionError code:
+    // the flow's version (found) and the versions this one reads (minimum to supported).
+    flowTitle: "This flow cannot be shown",
+    flowVersion: {
+      "flow-too-new": (v: FlowVersions) =>
+        `A newer HTV wrote it (flow version ${v.found}); this one reads versions ${v.minimum} to ${v.supported}. Open it with a newer HTV, or regenerate the report from the HAR.`,
+      "flow-too-old": (v: FlowVersions) =>
+        `An older HTV wrote it (flow version ${v.found}); this one reads versions ${v.minimum} to ${v.supported}. Regenerate the report from the HAR.`,
+    },
   },
   settings: {
     title: "Settings",

@@ -26,6 +26,13 @@ export const ca: Messages = {
     viewMessage:
       "No s'ha pogut dibuixar aquesta vista. Els teus fitxers continuen intactes; torna a l'inici per carregar-los de nou.",
     startOver: "Torna a l'inici",
+    flowTitle: "No es pot mostrar aquest flux",
+    flowVersion: {
+      "flow-too-new": (v) =>
+        `El va escriure un HTV més recent (versió de flux ${v.found}); aquest llegeix de la ${v.minimum} a la ${v.supported}. Obre'l amb un HTV més recent o torna a generar l'informe des de l'HAR.`,
+      "flow-too-old": (v) =>
+        `El va escriure un HTV anterior (versió de flux ${v.found}); aquest llegeix de la ${v.minimum} a la ${v.supported}. Torna a generar l'informe des de l'HAR.`,
+    },
   },
   settings: {
     title: "Configuració",

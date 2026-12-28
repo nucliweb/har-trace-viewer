@@ -1,128 +1,168 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "fs";
+import { readdirSync, readFileSync } from "fs";
 import { join } from "path";
 import { fileURLToPath } from "url";
-import { normalizeFlow } from "../src/steps/flow-migrations.js";
+import { Ajv2020 } from "ajv/dist/2020.js";
+import { FLOW_VERSION } from "../src/steps/flow.js";
+import {
+  FLOW_MIGRATIONS,
+  FlowVersionError,
+  MIN_FLOW_VERSION,
+  normalizeFlow,
+} from "../src/steps/flow-migrations.js";
 import { maskSecrets } from "../src/analysis/secret-rules.js";
-import { getStepCacheResources, getStepResources } from "../src/steps/step-resources.js";
-import { summarizeFlowMetrics } from "../src/analysis/metrics-summary.js";
-import type { DiagramStep, Flow, HarEntry, StepKind } from "../src/types.js";
+import type { Flow } from "../src/types.js";
 
-// Flows written by earlier generators, from trimmed copies of the root fixtures (two pages,
-// "Disable cache" with its trace and "Cache"): flow-v0 by commit 207fe81 (before versioning),
-// flow-v2 by commit 23561d5 (FLOW_VERSION 2). Both carry the top-level topology and steps
-// with copies of their entries.
-const __dirname = fileURLToPath(new URL(".", import.meta.url));
+// Stored flows, one per version this version reads, written by scripts/gen-flow-fixtures.mjs with
+// the generator of the last release that wrote each version, from the same synthetic journey:
+// "Home" (with a trace) and "Product". Its URLs carry SECRET, which version 9 masks as it reads.
+// flow-v0 (before versioning) and flow-v2 are flows of versions no longer read.
+const fixtures = join(fileURLToPath(new URL(".", import.meta.url)), "fixtures");
+const SECRET = "synthetic-secret-0123456789";
 
-type StoredStep = DiagramStep & { resources?: HarEntry[]; cacheResources?: HarEntry[] };
-type StoredFlow = Flow & { steps: StoredStep[] };
+const loadStoredFlow = (name: string): Flow =>
+  JSON.parse(readFileSync(join(fixtures, `${name}.fixture.json`), "utf8")) as Flow;
 
-function loadStoredFlow(name: "flow-v0" | "flow-v2"): StoredFlow {
-  return JSON.parse(
-    readFileSync(join(__dirname, `fixtures/${name}.fixture.json`), "utf8")
-  ) as StoredFlow;
+const schema = JSON.parse(
+  readFileSync(join(fixtures, "..", "..", "schema", "flow.schema.json"), "utf8")
+) as object;
+const validate = new Ajv2020({ allErrors: true }).compile(schema);
+
+const READABLE_VERSIONS = Array.from(
+  { length: FLOW_VERSION - MIN_FLOW_VERSION + 1 },
+  (_, i) => MIN_FLOW_VERSION + i
+);
+
+// What reading a stored flow masks: every flow read is masked as version 9 masks recordings.
+const masked = <T>(value: T): T => maskSecrets(structuredClone(value));
+
+function rejection(read: () => unknown): FlowVersionError {
+  try {
+    read();
+  } catch (error) {
+    expect(error).toBeInstanceOf(FlowVersionError);
+    return error as FlowVersionError;
+  }
+  throw new Error("the flow was read");
 }
 
-// The kinds both stored flows narrate, page by page: the first page with its trace paints.
-const EXPECTED_KINDS: [number, StepKind][] = [
-  [0, "connection"],
-  [0, "request"],
-  [0, "ttfb"],
-  [0, "critical"],
-  [0, "fcp"],
-  [0, "secondary"],
-  [0, "lcp"],
-  [0, "third-party"],
-  [0, "loaded"],
-  [1, "transition"],
-  [1, "connection"],
-  [1, "request"],
-  [1, "ttfb"],
-  [1, "critical"],
-  [1, "secondary"],
-  [1, "third-party"],
-  [1, "loaded"],
-];
-
-const entryKey = (entry: HarEntry) => `${entry.startTime} ${entry.url}`;
-// The key of a stored copy as reading the flow masks it.
-const maskedKey = (entry: HarEntry) => entryKey(maskSecrets(structuredClone(entry)));
-
-describe.each(["flow-v0", "flow-v2"] as const)("normalizeFlow — stored %s", (name) => {
-  it("derives the page and kind of every step from its title", () => {
-    const normalized = normalizeFlow(loadStoredFlow(name));
-
-    expect(normalized.steps.map((s) => [s.pageIndex, s.kind])).toEqual(EXPECTED_KINDS);
+describe("the migration chain", () => {
+  it("has one step per version, in order, from the oldest readable version to the current one", () => {
+    expect(FLOW_MIGRATIONS.map((step) => step.from)).toEqual(READABLE_VERSIONS.slice(0, -1));
   });
 
-  it("gives every page a topology and a cache report, and no third-party clusters", () => {
-    const stored = loadStoredFlow(name);
+  it("has a stored flow for every readable version", () => {
+    const stored = readdirSync(fixtures)
+      .map((file) => /^flow-v(\d+)\.fixture\.json$/.exec(file)?.[1])
+      .filter((version) => version !== undefined)
+      .map(Number)
+      .filter((version) => version >= MIN_FLOW_VERSION)
+      .sort((a, b) => a - b);
 
-    const normalized = normalizeFlow(stored);
-
-    expect(normalized.pageAnalyses).toHaveLength(2);
-    normalized.pageAnalyses.forEach((analysis, i) => {
-      const source = stored.pageAnalyses?.[i] ?? stored;
-      expect(analysis.nodes).toEqual(source.nodes);
-      expect(analysis.paths).toEqual(source.paths);
-      expect(analysis.cacheReport).toEqual(source.cacheReport);
-      expect(analysis.thirdPartyClusters).toEqual([]);
-      expect(analysis.nodes.map((n) => n.id)).toContain("origin");
-    });
-  });
-
-  it("turns the copies of entries into references to the same page entries", () => {
-    const stored = loadStoredFlow(name);
-
-    const normalized = normalizeFlow(stored);
-
-    let referenced = 0;
-    normalized.steps.forEach((step, i) => {
-      const original = stored.steps[i];
-      expect(step).not.toHaveProperty("resources");
-      expect(step).not.toHaveProperty("cacheResources");
-      expect(getStepResources(normalized, step).map(entryKey)).toEqual(
-        (original.resources ?? []).map(maskedKey)
-      );
-      expect(getStepCacheResources(normalized, step).map(entryKey)).toEqual(
-        (original.cacheResources ?? []).map(maskedKey)
-      );
-      referenced += (step.resourceRefs?.length ?? 0) + (step.cacheResourceRefs?.length ?? 0);
-    });
-    expect(referenced).toBeGreaterThan(0);
-    // Every copy matched an entry of its page: none was appended.
-    normalized.pages.forEach((page, i) => {
-      expect(page.har.entries).toHaveLength(stored.pages[i].har.entries.length);
-    });
-  });
-
-  it("reads the same page metrics the stored steps show", () => {
-    const [first, second] = summarizeFlowMetrics(normalizeFlow(loadStoredFlow(name)));
-
-    expect(first.name).toBe("Disable cache");
-    expect(Math.round(first.onLoad!)).toBe(480);
-    expect(first.lcp).not.toBeNull();
-    expect(second.name).toBe("Cache");
-    expect(second.cacheHits).toBeGreaterThan(0);
+    expect(stored).toEqual(READABLE_VERSIONS);
   });
 });
 
-describe("normalizeFlow — version stamps", () => {
-  it("reads a flow written before versioning as version 0 in the default region", () => {
-    const normalized = normalizeFlow(loadStoredFlow("flow-v0"));
+describe.each(READABLE_VERSIONS)("normalizeFlow — a stored version-%i flow", (version) => {
+  const name = `flow-v${version}`;
 
-    expect(normalized.version).toBe(0);
-    expect(normalized.clientRegion).toBe("default");
-    expect(normalized.hints).toEqual({});
+  it("is the version its fixture names", () => {
+    expect(loadStoredFlow(name).version).toBe(version);
   });
 
-  it("keeps the version, region and hints a version-2 flow carries", () => {
-    const stored = loadStoredFlow("flow-v2");
+  it("upgrades to a current flow the flow schema accepts", () => {
+    const normalized = normalizeFlow(loadStoredFlow(name));
+
+    expect(normalized.version).toBe(FLOW_VERSION);
+    expect(validate(normalized), JSON.stringify(validate.errors, null, 2)).toBe(true);
+  });
+
+  it("keeps every report it carries as stored, recomputing none", () => {
+    const stored = loadStoredFlow(name);
 
     const normalized = normalizeFlow(stored);
 
-    expect(normalized.version).toBe(2);
+    expect(normalized.pageAnalyses).toEqual(masked(stored.pageAnalyses));
+    expect(normalized.pageAnalyses[0].mainThreadReport).toBeDefined();
+    expect(normalized.pageAnalyses[1].mainThreadReport).toBeUndefined();
+  });
+
+  it("keeps its steps, its pages and their entries", () => {
+    const stored = loadStoredFlow(name);
+
+    const normalized = normalizeFlow(stored);
+
+    expect(normalized.steps).toEqual(masked(stored.steps));
+    expect(normalized.pages).toEqual(masked(stored.pages));
     expect(normalized.clientRegion).toBe(stored.clientRegion);
     expect(normalized.hints).toEqual(stored.hints);
+  });
+
+  it("masks the secrets of the recording, and leaves the stored flow as it was", () => {
+    const stored = loadStoredFlow(name);
+    const before = JSON.stringify(stored);
+
+    const normalized = normalizeFlow(stored);
+
+    expect(JSON.stringify(normalized)).not.toContain(SECRET);
+    expect(JSON.stringify(stored)).toBe(before);
+  });
+});
+
+describe("normalizeFlow — what older versions never kept", () => {
+  it("leaves out the headers and compressed sizes a version-7 recording did not keep", () => {
+    const entries = normalizeFlow(loadStoredFlow("flow-v7")).pages.flatMap((p) => p.har.entries);
+
+    expect(entries.length).toBeGreaterThan(0);
+    for (const entry of entries) {
+      expect(entry).not.toHaveProperty("headers");
+      expect(entry).not.toHaveProperty("encodedBodySize");
+    }
+  });
+
+  it("carries the headers of a version-8 recording on", () => {
+    const entries = normalizeFlow(loadStoredFlow("flow-v8")).pages.flatMap((p) => p.har.entries);
+
+    expect(entries.every((entry) => entry.headers !== undefined)).toBe(true);
+  });
+
+  it("masks the secrets a version-8 flow kept in its URLs", () => {
+    const stored = loadStoredFlow("flow-v8");
+    expect(JSON.stringify(stored)).toContain(SECRET);
+
+    const urls = normalizeFlow(stored).pages.flatMap((p) => p.har.entries.map((e) => e.url));
+
+    expect(urls).toContain("https://api.shop.example/v1/cart?token=[redacted]");
+  });
+});
+
+describe("normalizeFlow — versions it does not read", () => {
+  it("rejects a flow written by a newer version, naming both versions", () => {
+    const newer = { ...loadStoredFlow(`flow-v${FLOW_VERSION}`), version: FLOW_VERSION + 1 };
+
+    const error = rejection(() => normalizeFlow(newer));
+
+    expect(error.code).toBe("flow-too-new");
+    expect(error.found).toBe(FLOW_VERSION + 1);
+    expect(error.supported).toBe(FLOW_VERSION);
+    expect(error.minimum).toBe(MIN_FLOW_VERSION);
+    expect(error.message).toBe(
+      `Flow version ${FLOW_VERSION + 1} comes from a newer htv; this one reads versions ${MIN_FLOW_VERSION} to ${FLOW_VERSION}. Open it with a newer htv, or regenerate the report from the HAR.`
+    );
+  });
+
+  it.each([
+    ["a version-6 flow", { ...loadStoredFlow("flow-v7"), version: 6 }, 6],
+    ["the stored version-2 flow", loadStoredFlow("flow-v2"), 2],
+    ["the stored flow written before versioning, as version 0", loadStoredFlow("flow-v0"), 0],
+  ])("rejects %s, saying to regenerate it", (_name, stored, found) => {
+    const error = rejection(() => normalizeFlow(stored));
+
+    expect(error.code).toBe("flow-too-old");
+    expect(error.found).toBe(found);
+    expect(error.minimum).toBe(MIN_FLOW_VERSION);
+    expect(error.message).toBe(
+      `Flow version ${found} comes from an older htv; this one reads versions ${MIN_FLOW_VERSION} to ${FLOW_VERSION}. Regenerate the report from the HAR.`
+    );
   });
 });
