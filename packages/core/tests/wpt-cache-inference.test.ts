@@ -142,6 +142,33 @@ describe("parseHarPages — WebPageTest repeat view cache inference", () => {
     expect(repeatView(raw).inferredCacheHits).toEqual([]);
   });
 
+  it("takes max-age=0 as stale, whatever Expires and Last-Modified say", () => {
+    const date = "Thu, 01 Jan 2026 00:00:00 GMT";
+    const raw = wpt({
+      first: [
+        {
+          url: "https://example.com/zero-modified.js",
+          headers: {
+            date,
+            "cache-control": "max-age=0",
+            "last-modified": "Mon, 01 Dec 2025 00:00:00 GMT",
+          },
+        },
+        {
+          url: "https://example.com/zero-expires.js",
+          headers: {
+            date,
+            "cache-control": "public, max-age=0, must-revalidate",
+            expires: "Fri, 02 Jan 2026 00:00:00 GMT",
+          },
+        },
+      ],
+      repeat: [],
+    });
+
+    expect(repeatView(raw).inferredCacheHits).toEqual([]);
+  });
+
   it("skips resources whose lifetime ran out before the repeat view started", () => {
     const raw = wpt({
       first: [

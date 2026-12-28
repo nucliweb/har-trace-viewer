@@ -1,5 +1,6 @@
 import type { CacheReport, Flow, PageFlow } from "../types.js";
 import { pageDocument } from "../parsers/har-parser.js";
+import { requestTiming } from "../utils/request-timing.js";
 import { browserCacheHits, networkRequests } from "./network-requests.js";
 
 export type MetricRating = "good" | "needs-improvement" | "poor" | "none";
@@ -106,12 +107,10 @@ export function summarizePageMetrics(
 ): PageMetricsSummary {
   const { har, trace } = page;
   const report = flow.pageAnalyses[index]?.cacheReport;
-  const ttfbStep = flow.steps.find((s) => s.pageIndex === index && s.kind === "ttfb");
   const document = pageDocument(har);
   return {
     name: page.name,
-    // Flows older than step timestamps only carry the server wait.
-    ttfb: document ? (ttfbStep?.timestamp ?? document.ttfb) : null,
+    ttfb: document ? requestTiming(document).firstByteAtMs : null,
     serverWait: document ? document.ttfb : null,
     fcp: trace?.fcp ?? har.pages[0]?.fcp ?? null,
     lcp: trace?.lcp ?? har.pages[0]?.lcp ?? null,

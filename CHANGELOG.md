@@ -17,6 +17,9 @@ Versions 0.3.0, 0.4.0, 0.4.1 and 0.5.0 were tagged but not published to npm; the
 
 ### Fixed
 
+- Read a `Link` header with a comma inside a quoted parameter, or with `rel` in single quotes or capitals, where the render report could invent or miss a preload.
+- Read the `Cache-Control` directives whatever their case (`Max-Age=60`, `No-Store`, `Immutable`) in the cache report.
+- Keep a `Cache-Status` member with an escaped quote and a comma in one piece, where the CDN status could read "hit" for a miss.
 - Leave the cursor keys and Enter out of the status bar of the terminal report on the Waterfall and Resources tabs while a filter matches no request.
 
 ## [0.28.0] - 2026-11-27

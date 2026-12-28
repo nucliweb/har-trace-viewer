@@ -4,6 +4,7 @@ import { SERVER_WAIT_LABEL, TTFB_LABEL } from "../analysis/metrics-summary.js";
 import { pageDocument } from "../parsers/har-parser.js";
 import { getHostname } from "../utils/domain.js";
 import { formatCaptionMs, formatMetricValue, formatMs } from "../utils/format.js";
+import { requestTiming } from "../utils/request-timing.js";
 import { phaseMs, reusesConnection, tcpConnectMs } from "../utils/timing.js";
 import { avgMs, reachesOrigin, type PageContext } from "./page-context.js";
 import { clusterNode, clusterPath, ttfbCaption } from "./third-party-clusters.js";
@@ -136,10 +137,9 @@ export function generatePageSteps(ctx: PageContext): PageStep[] {
   // navigation's navigationStart. Both mark the start of the same navigation,
   // so the two scales are compared directly.
   // HAR counts TLS inside connect: the request leaves once connect (TCP + TLS) is over.
-  const { dns, connect, ssl, blocked, send } = documentEntry.timing;
+  const { ssl } = documentEntry.timing;
   const tcp = tcpConnectMs(documentEntry.timing);
-  const requestSentAt = documentEntry.startTime + blocked + dns + connect;
-  const firstByteAt = requestSentAt + send + documentEntry.ttfb;
+  const { requestedAtMs: requestSentAt, firstByteAtMs: firstByteAt } = requestTiming(documentEntry);
 
   // ── Fixed prologue: nothing can be fetched before the document is requested
   // and its first byte arrives (an Early-Hints preload is the one exception,

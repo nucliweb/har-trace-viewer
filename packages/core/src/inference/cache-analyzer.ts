@@ -1,5 +1,7 @@
 import { pageDocument, WPT_REPEAT_VIEW_ID } from "../parsers/har-parser.js";
 import { getRootDomain } from "../utils/domain.js";
+import { parseCacheControl } from "../utils/cache-control.js";
+import { splitHeaderList } from "../utils/header-list.js";
 import { isOwnNetworkResource, isOwnResource } from "../analysis/network-requests.js";
 import { formatDuration, formatMs, pct } from "../utils/format.js";
 import type {
@@ -11,29 +13,6 @@ import type {
   RecommendationResource,
   ResourceCacheProfile,
 } from "../types.js";
-
-function parseMaxAge(cacheControl: string): number | null {
-  const maxAge = cacheControl.match(/\bmax-age=(\d+)/)?.[1];
-  return maxAge === undefined ? null : parseInt(maxAge, 10);
-}
-
-// Splits a header list on commas that are not inside a quoted string.
-function splitList(value: string): string[] {
-  const parts: string[] = [];
-  let current = "";
-  let quoted = false;
-  for (const char of value) {
-    if (char === '"') quoted = !quoted;
-    if (char === "," && !quoted) {
-      parts.push(current.trim());
-      current = "";
-    } else {
-      current += char;
-    }
-  }
-  parts.push(current.trim());
-  return parts.filter(Boolean);
-}
 
 const FWD_STATUS: Record<string, CdnCacheStatus> = {
   miss: "miss",
@@ -50,7 +29,7 @@ const FWD_STATUS: Record<string, CdnCacheStatus> = {
 // the client last. The last member that says "hit" or gives a "fwd" reason decides.
 // `fwd` wins over `hit` when both are present (a stale entry that was revalidated).
 function parseCacheStatus(value: string): CdnCacheStatus {
-  for (const member of splitList(value).reverse()) {
+  for (const member of splitHeaderList(value).reverse()) {
     const params = member
       .split(";")
       .slice(1)
@@ -66,7 +45,7 @@ function parseCacheStatus(value: string): CdnCacheStatus {
 // "TCP_REFRESH_HIT", "HIT, MISS". With several tiers the last one is the one closest
 // to the client.
 function parseXCache(value: string): CdnCacheStatus {
-  const tier = splitList(value.toLowerCase()).pop() ?? "";
+  const tier = splitHeaderList(value.toLowerCase()).pop() ?? "";
   if (/refresh_?hit/.test(tier)) return "stale";
   if (tier.includes("miss")) return "miss";
   if (tier.includes("hit")) return "hit";
@@ -127,7 +106,7 @@ export function detectCdnCacheStatus(headers: Record<string, string>): CdnCacheS
 
 export function profileResourceCache(headers: Record<string, string>): ResourceCacheProfile {
   const cc = headers["cache-control"] ?? "";
-  const maxAge = parseMaxAge(cc);
+  const { maxAge, noStore, immutable, mustRevalidate } = parseCacheControl(cc);
   const rawAge = headers["age"];
   const parsedAge = rawAge !== undefined ? parseInt(rawAge, 10) : null;
 
@@ -135,9 +114,9 @@ export function profileResourceCache(headers: Record<string, string>): ResourceC
     cdnStatus: detectCdnCacheStatus(headers),
     maxAge,
     age: parsedAge !== null && !isNaN(parsedAge) ? parsedAge : null,
-    immutable: cc.includes("immutable"),
-    mustRevalidate: cc.includes("must-revalidate"),
-    noStore: cc.includes("no-store"),
+    immutable,
+    mustRevalidate,
+    noStore,
   };
 }
 

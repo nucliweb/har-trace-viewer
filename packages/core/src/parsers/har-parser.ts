@@ -16,6 +16,9 @@ import type {
 import { ParseError } from "./errors.js";
 import { getRootDomain } from "../utils/domain.js";
 import { minOf } from "../utils/extent.js";
+import { parseCacheControl } from "../utils/cache-control.js";
+import { splitUnquoted } from "../utils/header-list.js";
+import { parseLinkHeader } from "../utils/link-header.js";
 import { headerLine, maskHeaders, maskSecrets } from "../analysis/secret-rules.js";
 
 // HAR 1.2 makes blocked, dns, connect and ssl optional; exporters such as Playwright leave
@@ -304,30 +307,6 @@ export function parseContentEncoding(value: string | undefined): ContentEncoding
   return CONTENT_CODINGS[last] ?? "identity";
 }
 
-// Splits on a separator outside double-quoted strings.
-function splitUnquoted(value: string, separator: string): string[] {
-  const parts: string[] = [];
-  let current = "";
-  let inQuotes = false;
-  for (let i = 0; i < value.length; i++) {
-    const char = value[i];
-    if (char === "\\" && inQuotes) {
-      current += char + (value[i + 1] ?? "");
-      i++;
-      continue;
-    }
-    if (char === '"') inQuotes = !inQuotes;
-    if (char === separator && !inQuotes) {
-      parts.push(current);
-      current = "";
-      continue;
-    }
-    current += char;
-  }
-  parts.push(current);
-  return parts;
-}
-
 const unquote = (value: string) =>
   value.startsWith('"') && value.endsWith('"') && value.length >= 2
     ? value.slice(1, -1).replace(/\\(.)/g, "$1")
@@ -517,41 +496,14 @@ function parseFromCache(
   return false;
 }
 
-// Splits a Link header into its links: on the commas outside the <URL> and outside
-// quoted parameter values.
-function splitLinks(linkHeader: string): string[] {
-  const links: string[] = [];
-  let current = "";
-  let inUrl = false;
-  let inQuotes = false;
-  for (const char of linkHeader) {
-    if (char === "<" && !inQuotes) inUrl = true;
-    else if (char === ">" && !inQuotes) inUrl = false;
-    else if (char === '"' && !inUrl) inQuotes = !inQuotes;
-    else if (char === "," && !inUrl && !inQuotes) {
-      links.push(current);
-      current = "";
-      continue;
-    }
-    current += char;
-  }
-  links.push(current);
-  return links;
-}
-
 function preconnectHostnames(linkHeader: string): string[] {
   const result: string[] = [];
-  for (const part of splitLinks(linkHeader)) {
-    const linkUrl = part.match(/<([^>]+)>/)?.[1];
-    // rel may list several relations: rel="dns-prefetch preconnect".
-    const relMatch = part.match(/;\s*rel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^;\s]+))/i);
-    const rels = (relMatch?.[1] ?? relMatch?.[2] ?? relMatch?.[3] ?? "").toLowerCase().split(/\s+/);
-    if (linkUrl && rels.includes("preconnect")) {
-      try {
-        result.push(new URL(linkUrl).hostname);
-      } catch {
-        // malformed URL — skip
-      }
+  for (const { url, rels } of parseLinkHeader(linkHeader)) {
+    if (!rels.includes("preconnect")) continue;
+    try {
+      result.push(new URL(url).hostname);
+    } catch {
+      // malformed URL — skip
     }
   }
   return result;
@@ -840,10 +792,9 @@ export function parseHar(raw: RawHar): ParsedHar {
 // else Expires, else 10% of the time since Last-Modified (the heuristic browsers apply).
 // Null when the browser must revalidate or the response says nothing.
 function freshnessLifetime(headers: Record<string, string>): number | null {
-  const cacheControl = (headers["cache-control"] ?? "").toLowerCase();
-  if (/\b(no-store|no-cache)\b/.test(cacheControl)) return null;
-  const maxAge = cacheControl.match(/\bmax-age=(\d+)/)?.[1];
-  if (maxAge) return parseInt(maxAge, 10);
+  const { maxAge, noStore, noCache } = parseCacheControl(headers["cache-control"] ?? "");
+  if (noStore || noCache) return null;
+  if (maxAge !== null) return maxAge;
   const date = Date.parse(headers["date"] ?? "");
   if (isNaN(date)) return null;
   if (headers["expires"] !== undefined) {

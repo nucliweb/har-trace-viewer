@@ -6,6 +6,8 @@ import type {
   ResourceType,
   TraceRequest,
 } from "../types.js";
+import { requestTiming } from "../utils/request-timing.js";
+import { parseLinkHeader } from "../utils/link-header.js";
 
 // Shared by the LCP attribution and the render-blocking analysis. Trace times count from
 // navigationStart and HAR times from the page origin: both mark the start of the same
@@ -43,12 +45,10 @@ export function harRequestTiming(entry: HarEntry): {
   respondedAtMs: number;
   endMs: number;
 } {
-  const { blocked, dns, connect, send, wait } = entry.timing;
-  // HAR counts TLS inside connect.
-  const requestedAtMs = entry.startTime + blocked + dns + connect;
+  const { requestedAtMs, firstByteAtMs } = requestTiming(entry);
   return {
     requestedAtMs,
-    respondedAtMs: requestedAtMs + send + wait,
+    respondedAtMs: firstByteAtMs,
     endMs: entry.startTime + entry.duration,
   };
 }
@@ -93,17 +93,10 @@ export function resourceTypeOf(entry: HarEntry | null, request: TraceRequest | n
   return TRACE_RESOURCE_TYPES[request?.resourceType ?? ""] ?? "other";
 }
 
-// Splits a Link header on the commas between links (a comma followed by "<").
 function linkHeaderTargets(linkHeader: string, rel: string, base: string): string[] {
   const targets: string[] = [];
-  for (const link of linkHeader.split(/,(?=\s*<)/)) {
-    const url = link.match(/<([^>]+)>/)?.[1];
-    const rels =
-      link
-        .match(/;\s*rel\s*=\s*"?([^";]+)"?/i)?.[1]
-        ?.toLowerCase()
-        .split(/\s+/) ?? [];
-    if (!url || !rels.includes(rel)) continue;
+  for (const { url, rels } of parseLinkHeader(linkHeader)) {
+    if (!rels.includes(rel)) continue;
     try {
       targets.push(new URL(url, base).href);
     } catch {
