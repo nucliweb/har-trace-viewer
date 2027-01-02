@@ -6,6 +6,8 @@ Versions 0.3.0, 0.4.0, 0.4.1 and 0.5.0 were tagged but not published to npm; the
 
 ## [Unreleased]
 
+## [0.29.0] - 2027-01-02
+
 ### Added
 
 - Reject a flow written by a newer htv with a message that names its version and the versions this one reads, in the web app and the HTML report, where it was drawn as if it were current.
@@ -489,7 +491,8 @@ Versions 0.3.0, 0.4.0, 0.4.1 and 0.5.0 were tagged but not published to npm; the
 - Self-hosted subset fonts; bundled reports work offline.
 - HAR and trace parsing in a Web Worker.
 
-[Unreleased]: https://github.com/nucliweb/har-trace-viewer/compare/v0.28.0...HEAD
+[Unreleased]: https://github.com/nucliweb/har-trace-viewer/compare/v0.29.0...HEAD
+[0.29.0]: https://github.com/nucliweb/har-trace-viewer/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/nucliweb/har-trace-viewer/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/nucliweb/har-trace-viewer/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/nucliweb/har-trace-viewer/compare/v0.25.0...v0.26.0
